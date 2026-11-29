@@ -1,0 +1,36 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: braintest_test
+      POSTGRES_USER: braintest
+      POSTGRES_PASSWORD: changeme_in_production
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U braintest -d braintest_test"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://braintest:changeme_in_production@db:5432/braintest_test
+      DATABASE_URL_SYNC: postgresql+psycopg2://braintest:changeme_in_production@db:5432/braintest_test
+      SECRET_KEY: test-secret-key-for-testing-only
+      ENVIRONMENT: test
+    command: ["sh", "-c", "alembic upgrade head && pytest tests/ -v"]
+    networks:
+      - test-network
+
+networks:
+  test-network:
+    driver: bridge

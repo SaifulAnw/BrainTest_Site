@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+coverage/
+.coverage
+*.log
+
+# Environment files (never commit secrets)
+.env
+.env.local
+.env.*.local
+.env.production
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+.cache/
+
+# Docker
+.docker/
+
+# OS
+.DS_Store
+Thumbs.db
+*.orig
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+home/
