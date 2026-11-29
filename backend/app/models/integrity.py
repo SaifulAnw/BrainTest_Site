@@ -16,5 +16,5 @@ class IntegrityEvent(Base):
     event_type: Mapped[str]  # fullscreen_exit/tab_hidden/focus_lost/copy_blocked/paste_blocked/context_menu_blocked
     severity: Mapped[str] = mapped_column(default="low")  # low/medium/high
     duration_seconds: Mapped[int | None]
-    metadata: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    event_metadata: Mapped[dict | None] = mapped_column("metadata", JSON, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
