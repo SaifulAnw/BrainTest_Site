@@ -35,8 +35,8 @@ def test_token_hash_length():
 
 def test_imports():
     """Ensure all model and core modules import without error."""
-    import app.models  # noqa: F401
     import app.core.dependencies  # noqa: F401
     import app.core.exceptions  # noqa: F401
     import app.core.limiter  # noqa: F401
+    import app.models  # noqa: F401
     import app.routers.health  # noqa: F401
