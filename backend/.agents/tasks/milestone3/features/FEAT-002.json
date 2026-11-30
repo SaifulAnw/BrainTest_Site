@@ -1,0 +1,10 @@
+{
+  "id": "FEAT-002",
+  "type": "planning",
+  "description": "Category management",
+  "status": "pending",
+  "scope": ["Category CRUD", "Search", "Pagination", "Duplicate handling", "Relationship-safe delete", "Question count visibility"],
+  "dependencies": ["Existing Category model"],
+  "new_backend_endpoints": ["GET/POST /api/v1/categories", "GET/PATCH/DELETE /api/v1/categories/{id}"],
+  "database_changes": "Likely none; consider 409 when referenced by questions or migrate category FK behavior explicitly"
+}

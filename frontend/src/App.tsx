@@ -1,34 +1,37 @@
-import { useEffect, useState } from 'react'
-import { apiClient } from './lib/api'
-import type { HealthStatus } from './types'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AdminLayout } from './components/layout/AdminLayout'
+import { AuthProvider } from './features/auth/AuthContext'
+import { LoginPage } from './features/auth/LoginPage'
+import { DashboardPage } from './features/dashboard/DashboardPage'
+import { CategoryPage } from './features/categories/CategoryPage'
+import { QuestionPage } from './features/questions/QuestionPage'
+import { ProtectedRoute, PublicOnlyRoute } from './router/guards'
 
-function App() {
-  const [health, setHealth] = useState<HealthStatus | null>(null)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    apiClient.get<HealthStatus>('/health')
-      .then(res => setHealth(res.data))
-      .catch(() => setError(true))
-  }, [])
-
+function AppRoutes() {
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-3xl font-bold mb-4">BrainTest Assessment Platform</h1>
-        <p className="text-lg">
-          Backend:{' '}
-          {error ? (
-            <span className="text-red-500">Unreachable</span>
-          ) : health ? (
-            <span className="text-green-500">Connected</span>
-          ) : (
-            <span className="text-yellow-500">Checking...</span>
-          )}
-        </p>
-      </div>
-    </div>
+    <Routes>
+      <Route element={<PublicOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="categories" element={<CategoryPage />} />
+          <Route path="questions" element={<QuestionPage />} />
+        </Route>
+      </Route>
+
+      <Route path="/" element={<Navigate to="/admin" replace />} />
+      <Route path="*" element={<Navigate to="/admin" replace />} />
+    </Routes>
   )
 }
 
-export default App
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  )
+}

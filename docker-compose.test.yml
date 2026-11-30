@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   db:
     image: postgres:16-alpine
@@ -27,6 +25,7 @@ services:
       DATABASE_URL_SYNC: postgresql+psycopg2://braintest:changeme_in_production@db:5432/braintest_test
       SECRET_KEY: test-secret-key-for-testing-only
       ENVIRONMENT: test
+      TEST_DATABASE_URL: postgresql+asyncpg://braintest:changeme_in_production@db:5432/braintest_test
     command: ["sh", "-c", "alembic upgrade head && pytest tests/ -v"]
     networks:
       - test-network

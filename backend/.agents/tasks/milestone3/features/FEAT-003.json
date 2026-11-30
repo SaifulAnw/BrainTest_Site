@@ -1,0 +1,10 @@
+{
+  "id": "FEAT-003",
+  "type": "planning",
+  "description": "Question bank",
+  "status": "pending",
+  "scope": ["Single-choice CRUD", "Options", "Exactly one correct option", "Category", "Difficulty", "Points", "Explanation", "Preview", "Search/filter/pagination", "Soft delete"],
+  "dependencies": ["FEAT-002 Category API"],
+  "new_backend_endpoints": ["GET/POST /api/v1/questions", "GET/PATCH/DELETE /api/v1/questions/{id}", "GET /api/v1/questions/{id}"],
+  "database_changes": "Likely none; validate option count and exactly one correct option in Pydantic/service logic"
+}

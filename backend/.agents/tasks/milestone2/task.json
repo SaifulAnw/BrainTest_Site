@@ -1,0 +1,7 @@
+{
+  "task_id": "task-milestone2",
+  "task_description": "Implement Milestone 2: admin authentication (login/logout/refresh/me) and assessment CRUD (create/read/update/delete/archive/publish/unpublish/token management) with integration tests.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

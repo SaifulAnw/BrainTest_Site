@@ -1,0 +1,31 @@
+{
+  "project_type": "FastAPI async backend (Python 3.12) + PostgreSQL + Alembic migrations + vanilla JS frontend served via Nginx",
+  "language": "Python 3.12",
+  "build_system": "setuptools via pyproject.toml; venv at backend/.venv; no compile step — source is run directly by uvicorn",
+  "test_framework": "pytest with pytest-asyncio (asyncio_mode=auto set in pyproject.toml); integration tests require a live PostgreSQL test DB",
+  "build_command": "No separate build step. Import-check: cd /home/saifulsihacker/BrainTest/backend && python -c 'from app.main import app'",
+  "test_command": "cd /home/saifulsihacker/BrainTest/backend && python -m pytest tests/ -v",
+  "verification_instructions": "1. Activate venv: source /home/saifulsihacker/BrainTest/backend/.venv/bin/activate\n2. Run scaffold tests: python -m pytest tests/test_scaffold.py -q (must stay green after every change)\n3. Run all tests: python -m pytest tests/ -v\n4. Ruff lint: RUFF_CACHE_DIR=/tmp/ruff_cache ruff check app/ tests/\n5. Ruff format check: RUFF_CACHE_DIR=/tmp/ruff_cache ruff format --check app/ tests/\n6. Integration tests require TEST_DATABASE_URL env var pointing to a live braintest_test database with Alembic schema applied",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Windows host with WSL2 Ubuntu. Worktree lives at /home/saifulsihacker/BrainTest inside WSL (UNC \\\\wsl.localhost\\Ubuntu\\home\\saifulsihacker\\BrainTest from Windows). All commands must run inside WSL via 'wsl -e bash -c ...' or directly inside WSL shell. Never push to remote. The .venv is at backend/.venv.",
+  "contribution_requirements": "All new Python files must pass ruff check and ruff format --check with RUFF_CACHE_DIR=/tmp/ruff_cache. No new dependencies may be added without justification. Keep get_db in dependencies.py only (not database.py). Use flush() not commit() in repository methods so test rollback isolation works.",
+  "key_patterns": "1. Repositories hold raw DB operations (AsyncSession, select, flush, refresh). Services hold business logic and call repositories. Routers are thin — they inject services via Depends(get_db) and delegate everything.\n2. Exception hierarchy: AppException base → NotFoundError(404), UnauthorizedError(401), ForbiddenError(403), ConflictError(409), ValidationError(422). All in app.core.exceptions.\n3. security.py provides: hash_password, verify_password, create_access_token, create_refresh_token, decode_token.\n4. Rate limiting: app.state.limiter = limiter (set in main.py); router uses @limiter.limit('10/15minute') with request: Request as first param.\n5. HTTPBearer (in dependencies.py) returns 403 when Authorization header is absent — tests for unauthenticated access assert 403, not 401.\n6. Models use Mapped[] syntax (SQLAlchemy 2.0 ORM). Assessment.status values: draft/published/archived. AssessmentAttempt.status values include in_progress.\n7. All repository flush-based methods: db.add(obj) or setattr, then await db.flush(), then await db.refresh(obj), return obj.",
+  "relevant_files": [
+    "/home/saifulsihacker/BrainTest/backend/app/database.py",
+    "/home/saifulsihacker/BrainTest/backend/app/config.py",
+    "/home/saifulsihacker/BrainTest/backend/app/core/security.py",
+    "/home/saifulsihacker/BrainTest/backend/app/core/dependencies.py",
+    "/home/saifulsihacker/BrainTest/backend/app/core/exceptions.py",
+    "/home/saifulsihacker/BrainTest/backend/app/core/limiter.py",
+    "/home/saifulsihacker/BrainTest/backend/app/models/admin.py",
+    "/home/saifulsihacker/BrainTest/backend/app/models/assessment.py",
+    "/home/saifulsihacker/BrainTest/backend/app/models/attempt.py",
+    "/home/saifulsihacker/BrainTest/backend/app/main.py",
+    "/home/saifulsihacker/BrainTest/backend/app/routers/health.py",
+    "/home/saifulsihacker/BrainTest/backend/tests/conftest.py",
+    "/home/saifulsihacker/BrainTest/backend/tests/test_scaffold.py",
+    "/home/saifulsihacker/BrainTest/backend/pyproject.toml",
+    "/home/saifulsihacker/BrainTest/docker-compose.yml"
+  ],
+  "directory_structure": "backend/app/ — FastAPI app package\n  config.py — Settings (pydantic-settings); DATABASE_URL, SECRET_KEY, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS\n  database.py — engine, async_session_maker, Base (get_db MUST be removed from here — it lives in dependencies.py)\n  main.py — FastAPI app, middleware, exception handlers, router registration\n  core/ — security.py, dependencies.py (get_db + get_current_admin), exceptions.py, limiter.py\n  models/ — admin.py (Admin), assessment.py (Assessment, AssessmentAccessToken, AssessmentQuestion), attempt.py (AssessmentAttempt)\n  schemas/ — empty __init__.py; auth.py and assessment.py to be created\n  repositories/ — empty __init__.py; admin_repo.py and assessment_repo.py to be created\n  services/ — empty __init__.py; auth_service.py and assessment_service.py to be created\n  routers/ — health.py exists; auth.py and assessments.py to be created\nbacked/tests/ — conftest.py (to replace), test_scaffold.py, integration/ (to create)\ndocker-compose.yml — top-level; remove version: '3.9' line\n.agents/tasks/milestone2/ — FEAT artifact root (NOT inside the app worktree commits)"
+}

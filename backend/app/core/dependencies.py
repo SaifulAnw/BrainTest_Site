@@ -5,25 +5,29 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import UnauthorizedError
+from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.security import decode_token
 from app.database import async_session_maker
 
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with async_session_maker() as session:
         try:
             yield session
-        finally:
-            await session.close()
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
 
 
 async def get_current_admin(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: AsyncSession = Depends(get_db),
 ):
+    if credentials is None:
+        raise ForbiddenError("Authentication required")
     token = credentials.credentials
     payload = decode_token(token)
     if not payload or payload.get("type") != "access":
@@ -37,4 +41,6 @@ async def get_current_admin(
     admin = result.scalar_one_or_none()
     if not admin:
         raise UnauthorizedError("Admin not found or inactive")
+    if payload.get("tv") != admin.token_version:
+        raise UnauthorizedError("Token has been revoked")
     return admin

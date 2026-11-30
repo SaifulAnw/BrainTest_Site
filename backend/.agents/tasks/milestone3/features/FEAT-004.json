@@ -1,0 +1,10 @@
+{
+  "id": "FEAT-004",
+  "type": "planning",
+  "description": "Assessment builder and question assignment",
+  "status": "pending",
+  "scope": ["Assessment CRUD UI", "Question picker", "Assignment/remove", "Display ordering", "Question point use", "Preview", "Publish readiness"],
+  "dependencies": ["M2 assessment CRUD", "FEAT-003 Question API"],
+  "new_backend_endpoints": ["GET /api/v1/assessments/{id}/questions", "PUT /api/v1/assessments/{id}/questions", "DELETE /api/v1/assessments/{id}/questions/{question_id}", "PATCH /api/v1/assessments/{id}/questions/reorder"],
+  "database_changes": "No core schema change; AssessmentQuestion already stores display_order. Optional category_id on Assessment requires explicit specification approval"
+}

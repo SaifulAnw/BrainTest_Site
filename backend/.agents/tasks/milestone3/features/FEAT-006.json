@@ -1,0 +1,9 @@
+{
+  "id": "FEAT-006",
+  "type": "planning",
+  "description": "Integration testing and CI",
+  "status": "pending",
+  "scope": ["Backend CRUD integration tests", "Frontend Vitest tests", "Routing/auth tests", "End-to-end workflow", "CI migration coverage"],
+  "dependencies": ["All implementation features", "CI PostgreSQL service"],
+  "infrastructure_changes": "No new infrastructure; Playwright should be introduced only after a stable E2E scope is agreed"
+}

@@ -1,0 +1,36 @@
+{
+  "project_type": "FastAPI async modular monolith + PostgreSQL + Alembic + React TypeScript admin frontend",
+  "language": "Python 3.12, TypeScript",
+  "build_system": "setuptools via pyproject.toml; Vite frontend",
+  "test_framework": "pytest/pytest-asyncio, Vitest/jsdom; Playwright is listed but not currently configured",
+  "planning_status": "Milestone 3 planning only; no implementation code changes authorized",
+  "milestone2_verified": "43 Docker integration tests passed, Ruff format/lint passed, migrations 0001 and 0002 applied",
+  "relevant_backend_files": [
+    "backend/app/main.py",
+    "backend/app/core/dependencies.py",
+    "backend/app/routers/auth.py",
+    "backend/app/routers/assessments.py",
+    "backend/app/schemas/assessment.py",
+    "backend/app/repositories/assessment_repo.py",
+    "backend/app/services/assessment_service.py",
+    "backend/app/models/question.py",
+    "backend/app/models/assessment.py",
+    "backend/alembic/versions/0001_initial_schema.py",
+    "backend/alembic/versions/0002_admin_token_lifecycle.py"
+  ],
+  "relevant_frontend_files": [
+    "frontend/src/main.tsx",
+    "frontend/src/App.tsx",
+    "frontend/src/router/index.tsx",
+    "frontend/src/lib/api.ts",
+    "frontend/src/types/index.ts",
+    "frontend/package.json",
+    "frontend/vite.config.ts",
+    "frontend/tsconfig.json"
+  ],
+  "existing_frontend_dependencies": ["React", "React DOM", "React Router", "TanStack Query", "Axios", "Tailwind CSS", "Vite", "Vitest", "jsdom"],
+  "missing_declared_frontend_dependencies": ["shadcn/ui components", "React Hook Form", "Zod", "Recharts", "Lucide React", "Playwright"],
+  "existing_api_prefix": "/api/v1",
+  "database_status": "0001 and 0002 are the current migration chain",
+  "implementation_rules": "Planning only; preserve M1/M2 behavior; no Question Management implementation; no participant/public endpoints in this milestone"
+}

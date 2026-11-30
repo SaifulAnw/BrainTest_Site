@@ -16,3 +16,5 @@ class Admin(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, onupdate=datetime.utcnow)
+    token_version: Mapped[int] = mapped_column(default=0)
+    refresh_token_jti: Mapped[str | None] = mapped_column(default=None)

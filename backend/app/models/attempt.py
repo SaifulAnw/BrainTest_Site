@@ -54,9 +54,7 @@ class AttemptResponse(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assessment_attempts.id", ondelete="CASCADE"))
     question_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("questions.id"))
-    selected_option_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("question_options.id"), nullable=True
-    )
+    selected_option_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("question_options.id"), nullable=True)
     is_correct: Mapped[bool | None]
     score_earned: Mapped[int | None]
     time_spent_seconds: Mapped[int] = mapped_column(default=0)

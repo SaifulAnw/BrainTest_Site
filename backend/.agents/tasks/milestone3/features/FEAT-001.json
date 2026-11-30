@@ -1,0 +1,9 @@
+{
+  "id": "FEAT-001",
+  "type": "planning",
+  "description": "Admin shell and dashboard foundation",
+  "status": "pending",
+  "scope": ["Protected routes", "Login/logout integration", "Sidebar and responsive shell", "Profile menu", "Real assessment statistics", "Recent assessments", "Loading/empty/error states"],
+  "dependencies": ["Existing auth endpoints", "Existing assessment list endpoint"],
+  "new_backend_endpoints": []
+}
