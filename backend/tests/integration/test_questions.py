@@ -57,7 +57,32 @@ async def test_create_question(client, auth_headers, db_session):
     )
     assert response.status_code == 201
     assert response.json()["question_text"] == "What is H2O?"
+    assert response.json()["question_type"] == "multiple_choice"
     assert len(response.json()["options"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_create_essay_question_without_options(client, auth_headers):
+    response = await client.post(
+        "/api/v1/questions",
+        headers=auth_headers,
+        json={
+            "question_text": "Explain the water cycle.",
+            "question_type": "essay",
+            "points": 5,
+            "reference_answer": "Water evaporates, condenses, and precipitates.",
+            "rubric": "Award points for each stage.",
+            "options": [],
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["question_type"] == "essay"
+    assert body["points"] == 5
+    assert body["reference_answer"].startswith("Water evaporates")
+    assert body["rubric"] == "Award points for each stage."
+    assert body["options"] == []
 
 
 @pytest.mark.asyncio

@@ -14,6 +14,9 @@ from app.schemas.assessment import (
     AccessTokenResponse,
     AssessmentCreate,
     AssessmentListResponse,
+    AssessmentQuestionListResponse,
+    AssessmentQuestionReorder,
+    AssessmentQuestionResponse,
     AssessmentResponse,
     AssessmentUpdate,
 )
@@ -64,6 +67,46 @@ async def update_assessment(
     db: AsyncSession = Depends(get_db),
 ):
     return await AssessmentService(db).update(id, body)
+
+
+@router.get("/{id}/questions", response_model=AssessmentQuestionListResponse)
+async def list_assessment_questions(
+    id: UUID,
+    admin: Admin = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    return await AssessmentService(db).list_assigned_questions(id)
+
+
+@router.patch("/{id}/questions/reorder", response_model=AssessmentQuestionListResponse)
+async def reorder_assessment_questions(
+    id: UUID,
+    body: AssessmentQuestionReorder,
+    admin: Admin = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    return await AssessmentService(db).reorder_questions(id, body)
+
+
+@router.post("/{id}/questions/{question_id}", response_model=AssessmentQuestionResponse, status_code=201)
+async def add_assessment_question(
+    id: UUID,
+    question_id: UUID,
+    admin: Admin = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    return await AssessmentService(db).add_question(id, question_id)
+
+
+@router.delete("/{id}/questions/{question_id}", status_code=204)
+async def remove_assessment_question(
+    id: UUID,
+    question_id: UUID,
+    admin: Admin = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    await AssessmentService(db).remove_question(id, question_id)
+    return Response(status_code=204)
 
 
 @router.delete("/{id}", status_code=204)

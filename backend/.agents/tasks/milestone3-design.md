@@ -116,3 +116,67 @@ If not approved, dashboard can aggregate assessment list pages, but that is less
 ## Migration Decision
 
 No migration is required for category/question/assessment assignment because all core tables exist. A migration is required only if assessments gain an independent category foreign key.
+
+## Phase D Implementation Design
+
+### Backend endpoint contracts
+
+Existing reuse:
+
+- `GET /api/v1/assessments`
+- `POST /api/v1/assessments`
+- `GET /api/v1/assessments/{id}`
+- `PATCH /api/v1/assessments/{id}`
+- `DELETE /api/v1/assessments/{id}`
+- existing publish/unpublish/archive endpoints
+- `GET /api/v1/questions` and `GET /api/v1/questions/{id}`
+
+New Phase D endpoints:
+
+```text
+GET    /api/v1/assessments/{id}/questions
+POST   /api/v1/assessments/{id}/questions/{question_id}
+DELETE /api/v1/assessments/{id}/questions/{question_id}
+PATCH  /api/v1/assessments/{id}/questions/reorder
+```
+
+Recommended schemas:
+
+- `AssessmentQuestionResponse`: `display_order`, `question: QuestionResponse`
+- `AssessmentQuestionListResponse`: `data: AssessmentQuestionResponse[]`
+- `AssessmentQuestionReorder`: `question_ids: list[UUID]`, minimum/maximum validation handled in service
+
+The existing `GET /api/v1/questions` should gain optional `is_active: bool | None` filtering. The picker uses `is_active=true`; the normal Question Bank remains backward compatible when omitted.
+
+### Service/repository boundaries
+
+- `AssessmentService` loads the assessment with `get_by_id_for_update()` for assignment mutation operations.
+- Draft status is mandatory for add, remove, and reorder. Published/Archived operations return `409` with a lifecycle-specific message.
+- `AssessmentRepository.list_questions`, `add_question`, `remove_question`, and `reorder_questions` own SQL and relationship persistence.
+- Add validates active/non-deleted question state and uses the unique database constraint for duplicate protection.
+- Reorder validates exact coverage and uniqueness, writes normalized display order values, and flushes atomically.
+- Existing `get_db()` commits successful operations and rolls back exceptions.
+
+### Frontend structure
+
+```text
+src/features/assessments/AssessmentPage.tsx
+src/features/assessments/AssessmentFormDialog.tsx
+src/features/assessments/AssessmentDetailPage.tsx
+src/features/assessments/AssessmentBuilder.tsx
+src/features/assessments/AssignedQuestionList.tsx
+src/features/assessments/QuestionPicker.tsx
+src/features/assessments/AssessmentPreview.tsx
+src/lib/assessment-api.ts
+src/types/assessment.ts
+```
+
+Use a two-column builder: assigned-question list plus available-question picker on large screens. On narrow screens, use stacked sections or a modal picker. Assigned rows show move-up/down, remove, difficulty, points, category name, and preview content. Configuration summary shows status, duration, passing score, question count, total points, and difficulty distribution.
+
+### Reordering decision
+
+No drag-and-drop dependency is planned. Move-up/move-down controls are keyboard accessible and require only existing React/lucide dependencies. A drag-and-drop package may be reconsidered only after approval if direct spatial reorder becomes a required UX enhancement.
+
+### Database impact
+
+No migration. `AssessmentQuestion.display_order` supports ordering and `(assessment_id, question_id)` uniqueness prevents duplicates. A check constraint for contiguous order or an index on `(assessment_id, display_order)` is not required for correctness if reorder normalizes values transactionally. An ordered index may be evaluated later for performance, but is outside this plan.

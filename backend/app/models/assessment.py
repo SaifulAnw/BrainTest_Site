@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -33,6 +33,11 @@ class Assessment(Base):
     is_deleted: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, onupdate=datetime.utcnow)
+    __table_args__ = (
+        Index("idx_assessments_status", "status"),
+        Index("idx_assessments_created_by", "created_by"),
+        Index("ix_assessments_is_deleted", "is_deleted"),
+    )
 
 
 class AssessmentAccessToken(Base):
@@ -40,11 +45,19 @@ class AssessmentAccessToken(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     assessment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assessments.id"))
-    token: Mapped[str] = mapped_column(unique=True, index=True)
+    token_hash: Mapped[str] = mapped_column("token", unique=True)
     label: Mapped[str | None]
     is_active: Mapped[bool] = mapped_column(default=True)
     expires_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+
+    __table_args__ = (
+        Index(
+            "idx_tokens_token",
+            "token",
+            postgresql_where=text("is_active = TRUE"),
+        ),
+    )
 
 
 class AssessmentQuestion(Base):

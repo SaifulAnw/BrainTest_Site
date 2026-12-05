@@ -1,0 +1,39 @@
+{
+  "id": "FEAT-D3",
+  "phase": "M3-D3",
+  "type": "planning",
+  "description": "Assessment Builder and Ordering",
+  "status": "implemented",
+  "scope": [
+    "Full assigned-question list",
+    "Move-up/move-down ordering",
+    "Persisted display order",
+    "Question count and total points",
+    "Difficulty distribution",
+    "Assessment configuration preview",
+    "Publish-readiness feedback",
+    "Refresh/reload consistency"
+  ],
+  "dependencies": [
+    "FEAT-D1 assessment metadata",
+    "FEAT-D2 persisted assignment operations",
+    "Existing publish readiness service"
+  ],
+  "new_backend_endpoints": [
+    "PATCH /api/v1/assessments/{id}/questions/reorder"
+  ],
+  "reorder_payload": {
+    "question_ids": "list of UUID values in the desired persisted order"
+  },
+  "lifecycle_policy": "Reordering requires Draft status and is rejected for Published or Archived assessments",
+  "database_changes": "None; normalize AssessmentQuestion.display_order to 0..n-1 without a migration",
+  "acceptance_criteria": [
+    "Move-up/move-down controls update only after successful persistence",
+    "Reorder payload contains exactly every assigned question ID once",
+    "Duplicate or missing question IDs return 422",
+    "Reorder persists atomically and survives refresh",
+    "Totals use live question.points with no per-assessment override",
+    "Difficulty distribution is accurate for assigned active/non-deleted questions",
+    "Publish-readiness feedback is consistent with backend publish validation"
+  ]
+}

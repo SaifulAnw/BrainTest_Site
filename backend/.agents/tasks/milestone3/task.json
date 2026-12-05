@@ -2,7 +2,11 @@
   "task_id": "task-milestone3",
   "task_description": "Plan Milestone 3: admin shell, category management, question bank, assessment builder, lifecycle UI, and access-token UI.",
   "status": "planning",
-  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005", "FEAT-006"],
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005", "FEAT-006", "FEAT-D1", "FEAT-D2", "FEAT-D3"],
   "implementation_authorized": false,
-  "blocked_reason": "Awaiting planning review and approval"
+  "blocked_reason": "Awaiting planning review and approval",
+  "phase_d_status": "planning-d3-complete",
+  "phase_d_implementation_authorized": false,
+  "phase_d_database_migration_required": false,
+  "phase_d_dependencies": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"]
 }

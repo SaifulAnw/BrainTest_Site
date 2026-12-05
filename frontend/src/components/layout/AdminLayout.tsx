@@ -1,13 +1,14 @@
-import { BarChart3, ClipboardCheck, FolderTree, LayoutDashboard, LogOut, Menu, X } from 'lucide-react'
+import { BarChart3, ClipboardCheck, FolderTree, LayoutDashboard, ListChecks, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../features/auth/AuthContext'
 
 const navigation = [
   { label: 'Dashboard', to: '/admin', icon: LayoutDashboard, enabled: true },
-  { label: 'Assessments', to: '/admin/assessments', icon: ClipboardCheck, enabled: false },
+  { label: 'Assessments', to: '/admin/assessments', icon: ClipboardCheck, enabled: true },
   { label: 'Categories', to: '/admin/categories', icon: FolderTree, enabled: true },
   { label: 'Question Bank', to: '/admin/questions', icon: BarChart3, enabled: true },
+  { label: 'Attempts', to: '/admin/attempts', icon: ListChecks, enabled: true },
 ]
 
 export function AdminLayout() {
@@ -15,11 +16,15 @@ export function AdminLayout() {
   const { admin, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const pageTitle = location.pathname.endsWith('/categories')
-    ? 'Categories'
-    : location.pathname.endsWith('/questions')
-      ? 'Question Bank'
-      : 'Dashboard'
+  const pageTitle = location.pathname.includes('/attempts')
+    ? 'Attempts'
+    : location.pathname.includes('/assessments')
+      ? 'Assessments'
+      : location.pathname.endsWith('/categories')
+        ? 'Categories'
+        : location.pathname.endsWith('/questions')
+          ? 'Question Bank'
+          : 'Dashboard'
 
   const handleLogout = async () => {
     await logout()
@@ -89,17 +94,17 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-200 bg-white lg:block">{sidebar}</aside>
+      <aside className="admin-sidebar fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-200 bg-white lg:block">{sidebar}</aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button aria-label="Close navigation overlay" className="absolute inset-0 bg-slate-950/30" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-64 border-r border-slate-200 bg-white shadow-xl">{sidebar}</aside>
+          <aside className="admin-sidebar admin-mobile-sidebar absolute inset-y-0 left-0 w-64 border-r border-slate-200 bg-white shadow-xl">{sidebar}</aside>
         </div>
       )}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+        <header className="admin-header sticky top-0 z-30 flex items-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <button
             type="button"
             aria-label="Open navigation"

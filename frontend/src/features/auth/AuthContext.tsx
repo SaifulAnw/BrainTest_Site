@@ -26,12 +26,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
 
     const hydrate = async () => {
-      if (!getRefreshToken()) {
-        if (active) setIsInitializing(false)
-        return
-      }
-
       try {
+        if (!getRefreshToken()) return
         const accessToken = await refreshAccessToken()
         if (!accessToken) {
           if (active) clearSession()
@@ -52,8 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (payload: LoginRequest) => {
     const response = await authApi.login(payload)
-    setAccessToken(response.data.access_token)
     setRefreshToken(response.data.refresh_token)
+    setAccessToken(response.data.access_token)
 
     try {
       const meResponse = await authApi.me()

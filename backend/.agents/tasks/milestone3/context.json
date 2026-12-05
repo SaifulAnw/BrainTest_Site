@@ -32,5 +32,16 @@
   "missing_declared_frontend_dependencies": ["shadcn/ui components", "React Hook Form", "Zod", "Recharts", "Lucide React", "Playwright"],
   "existing_api_prefix": "/api/v1",
   "database_status": "0001 and 0002 are the current migration chain",
-  "implementation_rules": "Planning only; preserve M1/M2 behavior; no Question Management implementation; no participant/public endpoints in this milestone"
+  "implementation_rules": "Planning only; preserve M1/M2 behavior; no participant/public endpoints in this milestone",
+  "phase_d_status": "planned-awaiting-approval",
+  "phase_d_database_change": "none",
+  "phase_d_missing_endpoints": [
+    "GET /api/v1/assessments/{id}/questions",
+    "POST /api/v1/assessments/{id}/questions/{question_id}",
+    "DELETE /api/v1/assessments/{id}/questions/{question_id}",
+    "PATCH /api/v1/assessments/{id}/questions/reorder"
+  ],
+  "phase_d_question_filter_extension": "Optional is_active filter on GET /api/v1/questions",
+  "phase_d_lifecycle_policy": "Assignment add/remove/reorder allowed only for Draft assessments; backend service enforces restriction; Published and Archived are immutable in the builder",
+  "phase_d_reordering_ui": "Move-up/move-down controls without a drag-and-drop dependency"
 }

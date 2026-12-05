@@ -1,4 +1,5 @@
 export type QuestionDifficulty = 'easy' | 'medium' | 'hard'
+export type QuestionType = 'multiple_choice' | 'essay'
 
 export interface QuestionOption {
   id: string
@@ -11,12 +12,15 @@ export interface QuestionOption {
 export interface Question {
   id: string
   question_text: string
+  question_type: QuestionType
   description: string | null
   image_url: string | null
   category_id: string | null
   difficulty: QuestionDifficulty
   points: number
   explanation: string | null
+  reference_answer: string | null
+  rubric: string | null
   is_active: boolean
   is_deleted: boolean
   created_at: string
@@ -37,12 +41,15 @@ export interface QuestionOptionInput {
 
 export interface QuestionWriteInput {
   question_text: string
+  question_type: QuestionType
   description?: string | null
   image_url?: string | null
   category_id?: string | null
   difficulty: QuestionDifficulty
   points: number
   explanation?: string | null
+  reference_answer?: string | null
+  rubric?: string | null
   is_active?: boolean
   options: QuestionOptionInput[]
 }

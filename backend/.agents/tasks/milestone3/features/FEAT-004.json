@@ -3,8 +3,11 @@
   "type": "planning",
   "description": "Assessment builder and question assignment",
   "status": "pending",
+  "phase": "D",
   "scope": ["Assessment CRUD UI", "Question picker", "Assignment/remove", "Display ordering", "Question point use", "Preview", "Publish readiness"],
-  "dependencies": ["M2 assessment CRUD", "FEAT-003 Question API"],
-  "new_backend_endpoints": ["GET /api/v1/assessments/{id}/questions", "PUT /api/v1/assessments/{id}/questions", "DELETE /api/v1/assessments/{id}/questions/{question_id}", "PATCH /api/v1/assessments/{id}/questions/reorder"],
-  "database_changes": "No core schema change; AssessmentQuestion already stores display_order. Optional category_id on Assessment requires explicit specification approval"
+  "dependencies": ["M2 assessment CRUD", "FEAT-003 Question API", "FEAT-D1", "FEAT-D2", "FEAT-D3"],
+  "new_backend_endpoints": ["GET /api/v1/assessments/{id}/questions", "POST /api/v1/assessments/{id}/questions/{question_id}", "DELETE /api/v1/assessments/{id}/questions/{question_id}", "PATCH /api/v1/assessments/{id}/questions/reorder"],
+  "backend_filter_extension": "Optional is_active filter on GET /api/v1/questions",
+  "lifecycle_policy": "Add/remove/reorder only when assessment status is Draft; Published and Archived reject mutation",
+  "database_changes": "No core schema change; AssessmentQuestion already stores display_order and a unique assessment/question pair"
 }

@@ -173,3 +173,65 @@ Low: Current frontend has no reusable components, so initial shell setup is nece
 8. Add backend/frontend/integration tests and CI checks.
 
 No implementation is authorized in this planning phase.
+
+## 13. Phase D — Assessment Builder Addendum
+
+### D1 — Assessment Management
+
+- Add `/admin/assessments` list, `/admin/assessments/new`, and `/admin/assessments/:id` detail/editor routes.
+- Reuse `assessmentApi`, the existing paginated assessment list, title search, status filtering, create, get, patch, delete, and lifecycle endpoints.
+- The list will show Draft, Published, and Archived states, pagination, loading, empty, error, success, and mutation feedback.
+- Draft metadata edits remain allowed. Published metadata edits remain governed by existing M2 service behavior. Archived metadata updates remain prohibited. Published and Archived deletion remain prohibited.
+- D1 does not add lifecycle or access-token UI outside the existing M2 scope.
+
+### D2 — Question Assignment
+
+- Add an assessment detail/assignment view that queries assigned questions and paginated active/non-deleted Question Bank questions.
+- Reuse `GET /api/v1/questions` with an optional active-only filter for available questions.
+- Add individual assignment and removal operations:
+  - `POST /api/v1/assessments/{id}/questions/{question_id}`
+  - `DELETE /api/v1/assessments/{id}/questions/{question_id}`
+- Assignment endpoints enforce `assessment.status == "draft"` in the service layer. Existing Published/Archived protections are not bypassed in the UI or repository.
+- The repository validates assessment and question existence, excludes deleted questions, requires `is_active=true`, and rejects duplicate assignments as `409`.
+- D2 does not modify assessment lifecycle, create snapshots, or alter assessment points.
+
+### D3 — Assessment Builder and Ordering
+
+- Display assigned questions by `display_order` and provide accessible move-up/move-down controls.
+- Add `PATCH /api/v1/assessments/{id}/questions/reorder` with an ordered list of assigned question IDs.
+- The reorder operation locks the assessment and validates that every submitted ID is unique and belongs to the same assessment exactly once.
+- Renormalize `display_order` to `0..n-1` in one database transaction.
+- Show question count, total points from the question's current `points`, difficulty distribution, and publish-readiness feedback.
+- Refresh the builder from persisted data after every mutation. No drag state should be treated as persisted until the reorder request succeeds.
+- No drag-and-drop dependency is required for the first implementation. Native HTML buttons provide an accessible, testable ordering workflow.
+
+### Database and API Impact
+
+- No migration is required. `assessment_questions` already provides a unique `(assessment_id, question_id)` constraint and `display_order`.
+- Phase D requires assignment listing and mutation endpoints because no assignment APIs currently exist.
+- Reuse existing assessment detail and Question Bank list APIs rather than duplicating CRUD or adding a separate assessment snapshot model.
+- Assignments keep question-owned points and content; no per-assessment points override or category field is introduced.
+
+### Architectural Decisions
+
+- Put Draft lifecycle checks in `AssessmentService` or a dedicated assessment-builder service; repositories verify relationships and persistence only.
+- Use `with_for_update()` on the assessment and assignment rows for supported transactional operations.
+- Return assigned question records with nested `QuestionResponse` data and `display_order`.
+- Return clear `409 CONFLICT` responses for lifecycle conflicts, duplicate assignments, and invalid relationship operations; use `404` for missing assessment/question relationships and `422` for malformed reorder payloads.
+- Use TanStack Query for server state and invalidate both assessment detail and question assignment queries after mutations.
+- Use RHF/Zod for assessment metadata and use simple controlled query state for builder selection and ordering.
+
+### Testing Checkpoints
+
+- D1: assessment CRUD, search, status filter, pagination, lifecycle delete behavior, loading/empty/error/mutation states.
+- D2: add/remove, duplicate assignment, invalid or inactive/deleted question, Draft-only restriction, and refresh persistence.
+- D3: reorder payload validation, stable zero-based order, transaction rollback, refresh consistency, totals, and publish readiness feedback.
+
+### Risks and Mitigations
+
+- **Published/Archived mutation risk:** reject assignment mutations in backend service for status != Draft and hide mutation controls in the UI.
+- **Concurrent assignment/reorder risk:** row locks plus database uniqueness; stale UI payloads receive a conflict or validation response.
+- **Incorrect totals:** calculate total points only from the live question `points`; never store a second points value.
+- **Stale assignment cache:** invalidate assessment detail, assigned-question, and Question Bank availability queries after successful mutations.
+- **Performance:** paginate available questions and load assigned questions with a join rather than issuing one request per question.
+- **Ordering gaps:** renormalize display order for every reorder operation and enforce exact ID coverage.

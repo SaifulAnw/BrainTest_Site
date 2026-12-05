@@ -33,7 +33,13 @@ def main():
     now = datetime.utcnow()
 
     try:
-        conn = psycopg2.connect(database_url)
+        psycopg2_url = database_url
+        for prefix in ("postgresql+psycopg2://", "postgresql+asyncpg://"):
+            if psycopg2_url.startswith(prefix):
+                psycopg2_url = "postgresql://" + psycopg2_url[len(prefix):]
+                break
+
+        conn = psycopg2.connect(psycopg2_url)
         cur = conn.cursor()
         cur.execute(
             """INSERT INTO admins (id, email, hashed_password, full_name, is_active, created_at, updated_at)

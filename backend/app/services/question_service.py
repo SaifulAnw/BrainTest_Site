@@ -54,7 +54,8 @@ class QuestionService:
         return self._response(question)
 
     async def create(self, data: QuestionCreate) -> QuestionResponse:
-        self.validate_options(data.options)
+        if data.question_type == "multiple_choice":
+            self.validate_options(data.options)
         if data.category_id:
             category = await self.category_repo.get_by_id(data.category_id)
             if category is None:
@@ -73,6 +74,8 @@ class QuestionService:
             raise ConflictError("Question is currently used by a published assessment and cannot be edited")
 
         values = data.model_dump(exclude={"options"}, exclude_unset=True)
+        if "question_type" in values and values["question_type"] is None:
+            raise ValidationError("Question type cannot be null")
         if "question_text" in values and not values["question_text"].strip():
             raise ValidationError("Question text cannot be blank")
         if "category_id" in values and values["category_id"]:
@@ -80,9 +83,18 @@ class QuestionService:
             if category is None:
                 raise ValidationError("Category not found")
 
+        question_type = values.get("question_type", question.question_type)
         options = data.options
-        if options is not None:
-            self.validate_options(options)
+        if question_type == "multiple_choice":
+            if options is None and question.question_type == "essay":
+                raise ValidationError("Multiple-choice questions require options")
+            if options is not None:
+                self.validate_options(options)
+        else:
+            if options:
+                raise ValidationError("Essay questions cannot have options")
+            if options is None and question.question_type == "multiple_choice":
+                options = []
 
         if values:
             question = await self.repo.update(question, values)
@@ -123,12 +135,15 @@ class QuestionService:
                     for column in (
                         "id",
                         "question_text",
+                        "question_type",
                         "description",
                         "image_url",
                         "category_id",
                         "difficulty",
                         "points",
                         "explanation",
+                        "reference_answer",
+                        "rubric",
                         "is_active",
                         "is_deleted",
                         "created_at",

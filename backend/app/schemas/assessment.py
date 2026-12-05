@@ -1,7 +1,15 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.question import QuestionResponse
+
+
+def normalize_utc_datetime(value: datetime | None) -> datetime | None:
+    if value is not None and value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
 
 
 class AssessmentCreate(BaseModel):
@@ -23,6 +31,11 @@ class AssessmentCreate(BaseModel):
     available_from: datetime | None = None
     available_until: datetime | None = None
 
+    @field_validator("available_from", "available_until")
+    @classmethod
+    def normalize_availability_dates(cls, value: datetime | None) -> datetime | None:
+        return normalize_utc_datetime(value)
+
 
 class AssessmentUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
@@ -42,6 +55,11 @@ class AssessmentUpdate(BaseModel):
     require_participant_id: bool | None = None
     available_from: datetime | None = None
     available_until: datetime | None = None
+
+    @field_validator("available_from", "available_until")
+    @classmethod
+    def normalize_availability_dates(cls, value: datetime | None) -> datetime | None:
+        return normalize_utc_datetime(value)
 
 
 class AssessmentResponse(BaseModel):
@@ -83,9 +101,29 @@ class AssessmentListResponse(BaseModel):
     meta: PaginationMeta
 
 
+class AssessmentQuestionResponse(BaseModel):
+    display_order: int
+    question: QuestionResponse
+
+
+class AssessmentQuestionListResponse(BaseModel):
+    data: list[AssessmentQuestionResponse]
+    ready: bool = True
+    issues: list[str] = []
+
+
+class AssessmentQuestionReorder(BaseModel):
+    question_ids: list[UUID]
+
+
 class AccessTokenCreate(BaseModel):
     label: str | None = None
     expires_at: datetime | None = None
+
+    @field_validator("expires_at")
+    @classmethod
+    def normalize_expires_at(cls, value: datetime | None) -> datetime | None:
+        return normalize_utc_datetime(value)
 
 
 class AccessTokenResponse(BaseModel):

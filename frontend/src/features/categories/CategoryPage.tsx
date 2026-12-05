@@ -191,7 +191,7 @@ export function CategoryPage() {
       )}
 
       {deleteCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4">
+        <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4">
           <div role="dialog" aria-modal="true" aria-labelledby="delete-category-title" className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
             <h3 id="delete-category-title" className="text-lg font-semibold text-slate-950">Delete category?</h3>
             <p className="mt-2 text-sm text-slate-500">“{deleteCategory.name}” will be permanently removed only if no questions reference it.</p>
@@ -233,7 +233,7 @@ function CategoryFormDialog({
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4">
       <div role="dialog" aria-modal="true" aria-labelledby="category-form-title" className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 id="category-form-title" className="text-lg font-semibold text-slate-950">{category ? 'Edit category' : 'Create category'}</h3>

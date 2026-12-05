@@ -2,7 +2,7 @@
   "id": "FEAT-005",
   "type": "planning",
   "description": "Lifecycle and access-token UI integration",
-  "status": "pending",
+  "status": "implemented",
   "scope": ["Lifecycle actions", "Validation errors", "Confirmation dialogs", "Token generation", "Expiration", "Enable/disable", "Delete", "Copy link"],
   "dependencies": ["Existing publish/unpublish/archive endpoints", "Existing token endpoints"],
   "new_backend_endpoints": []

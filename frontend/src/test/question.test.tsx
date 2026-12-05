@@ -25,12 +25,15 @@ function renderPage() {
 const question = {
   id: 'q1',
   question_text: 'What is H2O?',
+  question_type: 'multiple_choice' as const,
   description: null,
   image_url: null,
   category_id: 'c1',
   difficulty: 'easy' as const,
   points: 2,
   explanation: 'Water',
+  reference_answer: null,
+  rubric: null,
   is_active: true,
   is_deleted: false,
   created_at: '2026-11-30T10:00:00Z',
@@ -91,6 +94,31 @@ describe('Question Bank', () => {
 
     expect(await screen.findByText('Points must be a valid number')).toBeInTheDocument()
     expect(questionApi.create).not.toHaveBeenCalled()
+  })
+
+  it('creates essay questions without options and includes manual-grading guidance', async () => {
+    vi.mocked(categoryApi.list).mockResolvedValue({ data: { data: [], meta: { page: 1, per_page: 100, total: 0 } } } as never)
+    vi.mocked(questionApi.list).mockResolvedValue({ data: { data: [], meta: { page: 1, per_page: 20, total: 0 } } } as never)
+    vi.mocked(questionApi.create).mockResolvedValue({ data: question } as never)
+
+    renderPage()
+    await screen.findByText('No questions found')
+    await userEvent.click(screen.getByRole('button', { name: 'New question' }))
+    await userEvent.type(screen.getByLabelText('Question text'), 'Explain the water cycle.')
+    await userEvent.selectOptions(screen.getByLabelText('Question type'), 'essay')
+    await userEvent.type(screen.getByLabelText('Reference answer (Admin only)'), 'Water evaporates, condenses, and precipitates.')
+    await userEvent.type(screen.getByLabelText('Grading rubric (Admin only)'), 'Award points for each stage.')
+    await userEvent.clear(screen.getByLabelText('Points'))
+    await userEvent.type(screen.getByLabelText('Points'), '5')
+    await userEvent.click(screen.getByRole('button', { name: 'Create question' }))
+
+    await waitFor(() => expect(questionApi.create).toHaveBeenCalled())
+    const createPayload = vi.mocked(questionApi.create).mock.calls[0][0]
+    expect(createPayload.question_type).toBe('essay')
+    expect(createPayload.options).toEqual([])
+    expect(createPayload.points).toBe(5)
+    expect(createPayload.reference_answer).toContain('evaporates')
+    expect(createPayload.rubric).toContain('each stage')
   })
 
   it('supports option addition and removal', async () => {

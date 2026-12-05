@@ -1,4 +1,6 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
+import { navigateTo } from './navigation'
+import { clearAttemptSession } from './participant-session'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1'
 const REFRESH_KEY = 'braintest.refresh_token'
@@ -10,16 +12,30 @@ export const setAccessToken = (token: string | null) => {
   accessToken = token
 }
 
-export const getRefreshToken = () => sessionStorage.getItem(REFRESH_KEY)
+export const getRefreshToken = () => {
+  try {
+    return sessionStorage.getItem(REFRESH_KEY)
+  } catch {
+    throw new Error('Browser session storage is unavailable. Enable storage to keep the admin session.')
+  }
+}
 
 export const setRefreshToken = (token: string | null) => {
-  if (token) sessionStorage.setItem(REFRESH_KEY, token)
-  else sessionStorage.removeItem(REFRESH_KEY)
+  try {
+    if (token) sessionStorage.setItem(REFRESH_KEY, token)
+    else sessionStorage.removeItem(REFRESH_KEY)
+  } catch {
+    throw new Error('Browser session storage is unavailable. Enable storage to keep the admin session.')
+  }
 }
 
 export const clearSessionTokens = () => {
   accessToken = null
-  setRefreshToken(null)
+  try {
+    setRefreshToken(null)
+  } catch {
+    // In-memory authentication is cleared even when the browser denies storage cleanup.
+  }
 }
 
 export const apiClient: AxiosInstance = axios.create({
@@ -38,10 +54,10 @@ export const refreshAccessToken = async (): Promise<string | null> => {
   if (refreshPromise) return refreshPromise
 
   refreshPromise = (async () => {
-    const refreshToken = getRefreshToken()
-    if (!refreshToken) return null
-
     try {
+      const refreshToken = getRefreshToken()
+      if (!refreshToken) return null
+
       const response = await refreshClient.post('/auth/refresh', { refresh_token: refreshToken })
       accessToken = response.data.access_token
       setRefreshToken(response.data.refresh_token)
@@ -64,6 +80,10 @@ apiClient.interceptors.request.use((config) => {
 
 type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean }
 
+const isParticipantRequest = (url: string) => /(?:^|\/)participant(?:\/|$)/.test(url)
+const participantAttemptId = (url: string) =>
+  url.match(/(?:^|\/)participant\/attempts\/([^/?#]+)/)?.[1]
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
@@ -74,17 +94,28 @@ apiClient.interceptors.response.use(
     if (
       status !== 401 ||
       !originalRequest ||
-      originalRequest._retry ||
       url.includes('/auth/login') ||
       url.includes('/auth/refresh')
     ) {
       return Promise.reject(error)
     }
 
+    if (isParticipantRequest(url)) {
+      const attemptId = participantAttemptId(url)
+      if (attemptId) {
+        clearAttemptSession(attemptId)
+        navigateTo('/enter?reason=session-expired')
+      }
+      return Promise.reject(error)
+    }
+
+    if (originalRequest._retry) return Promise.reject(error)
+
     originalRequest._retry = true
     const token = await refreshAccessToken()
     if (!token) {
-      if (window.location.pathname !== '/login') window.location.assign('/login')
+      clearSessionTokens()
+      if (window.location.pathname !== '/login') navigateTo('/login')
       return Promise.reject(error)
     }
 
@@ -98,5 +129,6 @@ export const getApiErrorMessage = (error: unknown, fallback = 'An unexpected err
     const data = error.response?.data as { error?: { message?: string } } | undefined
     return data?.error?.message ?? (error.message || fallback)
   }
+  if (error instanceof Error && error.message) return error.message
   return fallback
 }

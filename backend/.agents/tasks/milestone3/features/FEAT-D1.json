@@ -1,0 +1,42 @@
+{
+  "id": "FEAT-D1",
+  "phase": "M3-D1",
+  "type": "planning",
+  "description": "Assessment Management",
+  "status": "pending",
+  "scope": [
+    "Assessment list",
+    "Search and pagination",
+    "Status filtering",
+    "Create and edit metadata",
+    "Assessment detail view",
+    "Soft-delete lifecycle behavior",
+    "Loading, empty, error, success, and mutation states"
+  ],
+  "dependencies": [
+    "FEAT-001 admin shell",
+    "Existing M2 assessment CRUD/lifecycle API",
+    "Existing assessmentApi and assessment types"
+  ],
+  "new_backend_endpoints": [],
+  "reused_backend_endpoints": [
+    "GET /api/v1/assessments",
+    "POST /api/v1/assessments",
+    "GET /api/v1/assessments/{id}",
+    "PATCH /api/v1/assessments/{id}",
+    "DELETE /api/v1/assessments/{id}"
+  ],
+  "frontend_routes": [
+    "/admin/assessments",
+    "/admin/assessments/:id"
+  ],
+  "lifecycle_policy": "Reuse existing backend rules: Draft delete is allowed, Published and Archived delete is blocked, Archived metadata update is blocked, and existing Published metadata behavior remains unchanged",
+  "database_changes": "None",
+  "acceptance_criteria": [
+    "Assessment list supports title search, status filtering, and pagination",
+    "Create and edit use existing Pydantic constraints and return clear API errors",
+    "Assessment detail reflects persisted metadata and status",
+    "Draft delete succeeds while Published and Archived delete return conflict",
+    "Loading, empty, error, success, and pending states are visible"
+  ]
+}
