@@ -94,6 +94,7 @@ class SubmitAttemptRequest(BaseModel):
 class SubmitAttemptResponse(BaseModel):
     attempt_id: UUID
     status: str
+    submission_type: Literal["manual", "timeout"]
     grading_status: str
     submitted_at: datetime
     total_score: int | None = None

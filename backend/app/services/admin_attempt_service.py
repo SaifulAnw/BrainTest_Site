@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.repositories.admin_attempt_repo import AdminAttemptRepository
+from app.services.participant_service import ParticipantService
 from app.schemas.admin_attempt import ManualGradeRequest
 
 
@@ -55,8 +56,8 @@ class AdminAttemptService:
     ):
         status, date_from, date_to = self.validate_filters(status, date_from, date_to)
         search = search.strip() if search and search.strip() else None
-        expired_count = await self.repo.expire_due_attempts(self._utc_now())
-        if expired_count:
+        finalized_count = await ParticipantService(self.repo.db).finalize_due_attempts(self._utc_now())
+        if finalized_count:
             await self.repo.db.commit()
         summary = await self.repo.get_summary(status, assessment_id, search, date_from, date_to)
         score_distribution = await self.repo.get_score_distribution(status, assessment_id, search, date_from, date_to)
@@ -106,8 +107,15 @@ class AdminAttemptService:
         response_map = {item.question_id: item for item in responses}
         essays = [item for item in snapshots if item.question_type == "essay"]
         all_essays_graded = all(
-            (response_map.get(item.question_id) is not None)
-            and response_map[item.question_id].grading_status == "graded"
+            response_map.get(item.question_id) is not None
+            and (
+                response_map[item.question_id].grading_status == "graded"
+                or (
+                    response_map[item.question_id].grading_status == "not_required"
+                    and not (response_map[item.question_id].answer_text or "").strip()
+                    and response_map[item.question_id].score_earned == 0
+                )
+            )
             for item in essays
         )
 

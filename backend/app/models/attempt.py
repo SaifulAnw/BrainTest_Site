@@ -14,6 +14,7 @@ class AssessmentAttempt(Base):
     assessment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assessments.id"))
     participant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("participants.id"))
     status: Mapped[str] = mapped_column(default="created")  # created/in_progress/submitted/expired/terminated
+    submission_type: Mapped[str] = mapped_column(default="manual", server_default="manual")
     grading_status: Mapped[str] = mapped_column(default="not_started")
     started_at: Mapped[datetime | None]
     submitted_at: Mapped[datetime | None]

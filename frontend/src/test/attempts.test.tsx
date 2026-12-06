@@ -108,6 +108,66 @@ describe('Attempts analytics', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Analytics unavailable')
   })
 
+  it('lists timed-out attempts as auto-submitted and pending grading', async () => {
+    vi.mocked(assessmentApi.list).mockResolvedValue({
+      data: { data: [], meta: { page: 1, per_page: 100, total: 0 } },
+    } as never)
+    vi.mocked(adminAttemptApi.list).mockResolvedValue({
+      data: {
+        summary: {
+          total_attempts: 1,
+          total_participants: 1,
+          created_count: 0,
+          in_progress_count: 0,
+          submitted_count: 1,
+          completed_attempts: 0,
+          pending_grading_count: 1,
+          expired_count: 0,
+          terminated_count: 0,
+          completion_rate: 0,
+          average_percentage: 0,
+          highest_percentage: 0,
+          lowest_percentage: 0,
+          pass_rate: 0,
+          failure_rate: 0,
+        },
+        score_distribution: [],
+        question_analysis: [],
+        items: [{
+          id: 'timeout-1',
+          assessment_id: 'assessment-1',
+          assessment_title: 'Essay assessment',
+          participant_id: 'participant-1',
+          participant_name: 'Timeout Participant',
+          participant_code: null,
+          status: 'submitted',
+          submission_type: 'timeout',
+          grading_status: 'pending',
+          started_at: '2026-12-04T09:00:00',
+          deadline: '2026-12-04T10:00:00',
+          submitted_at: '2026-12-04T10:00:00',
+          total_score: null,
+          max_possible_score: 5,
+          percentage: null,
+          passed: null,
+        }],
+        total: 1,
+        page: 1,
+        per_page: 20,
+      },
+    } as never)
+
+    render(
+      <MemoryRouter>
+        <AttemptsPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Timeout Participant')).toBeInTheDocument()
+    expect(screen.getByText('Auto (deadline)')).toBeInTheDocument()
+    expect(screen.getByText('Pending grading')).toBeInTheDocument()
+  })
+
   it('renders snapshot option text and does not invent a legacy answer key', async () => {
     vi.mocked(adminAttemptApi.getDetail).mockResolvedValue({
       data: {
@@ -128,6 +188,7 @@ describe('Attempts analytics', () => {
           participant_name: 'Participant',
           participant_code: null,
           status: 'submitted',
+          submission_type: 'manual',
           grading_status: 'complete',
           started_at: null,
           deadline: null,
@@ -193,6 +254,7 @@ describe('Attempts analytics', () => {
         participant_name: 'Essay Participant',
         participant_code: null,
         status: 'submitted',
+        submission_type: 'timeout',
         grading_status: 'pending',
         started_at: null,
         deadline: null,
@@ -258,6 +320,7 @@ describe('Attempts analytics', () => {
       </MemoryRouter>,
     )
 
+    expect(await screen.findByText('Auto-submitted (deadline)')).toBeInTheDocument()
     expect(await screen.findByText('My response.')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Nilai essay 1'), '3')
     await userEvent.type(screen.getByLabelText('Feedback essay 1'), 'Good reasoning.')
@@ -270,5 +333,70 @@ describe('Attempts analytics', () => {
     ))
     expect(await screen.findByText('Sudah dinilai')).toBeInTheDocument()
     expect(screen.getAllByText('Good reasoning.').length).toBeGreaterThan(0)
+  })
+
+  it('shows blank timeout essays as zero and not awaiting manual grading', async () => {
+    vi.mocked(adminAttemptApi.getDetail).mockResolvedValue({
+      data: {
+        attempt: {
+          id: 'attempt-blank-essay',
+          assessment_id: 'assessment-1',
+          assessment_title: 'Essay assessment',
+          participant_id: 'participant-1',
+          participant_name: 'Blank Essay Participant',
+          participant_code: null,
+          status: 'submitted',
+          submission_type: 'timeout',
+          grading_status: 'complete',
+          started_at: null,
+          deadline: null,
+          submitted_at: '2026-12-04T10:00:00',
+          total_score: 0,
+          max_possible_score: 5,
+          percentage: 0,
+          passed: false,
+        },
+        violation_count: 0,
+        integrity_review_status: 'no_issues',
+        integrity_events: [],
+        correct_count: 0,
+        incorrect_count: 0,
+        unanswered_count: 1,
+        questions: [{
+          question_id: 'blank-essay-1',
+          display_order: 0,
+          question_text: 'Explain your reasoning.',
+          question_type: 'essay',
+          points: 5,
+          reference_answer: null,
+          rubric: null,
+          selected_option_id: null,
+          selected_option_text: null,
+          answer_text: null,
+          is_correct: null,
+          answer_key_available: false,
+          correct_option_text: null,
+          score_earned: 0,
+          grading_status: 'not_required',
+          grading_feedback: null,
+          graded_by: null,
+          graded_at: null,
+          time_spent_seconds: null,
+          responded_at: null,
+        }],
+      },
+    } as never)
+
+    render(
+      <MemoryRouter initialEntries={['/admin/attempts/attempt-blank-essay']}>
+        <Routes>
+          <Route path="/admin/attempts/:attemptId" element={<AttemptDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Tidak perlu dinilai')).toBeInTheDocument()
+    expect(screen.getByText('Jawaban kosong diberi nilai 0 otomatis.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nilai essay 1')).not.toBeInTheDocument()
   })
 })

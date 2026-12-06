@@ -179,6 +179,7 @@ describe('Participant attempt workspace', () => {
     vi.mocked(submitParticipantAttempt).mockResolvedValue({
       attempt_id: 'attempt-1',
       status: 'submitted',
+      submission_type: 'manual',
       grading_status: 'pending',
       submitted_at: '2026-12-04T10:00:00',
       total_score: null,

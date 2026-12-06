@@ -27,6 +27,10 @@ class ParticipantRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_assessment(self, assessment_id: UUID) -> Assessment | None:
+        result = await self.db.execute(select(Assessment).where(Assessment.id == assessment_id))
+        return result.scalar_one_or_none()
+
     async def find_by_participant_code(self, participant_code: str) -> Participant | None:
         stmt = select(Participant).where(Participant.participant_code == participant_code.strip())
         result = await self.db.execute(stmt)
@@ -83,10 +87,6 @@ class ParticipantRepository:
         )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
-
-    async def mark_attempt_expired(self, attempt: AssessmentAttempt) -> None:
-        attempt.status = "expired"
-        await self.db.flush()
 
     async def count_ended_attempts(self, assessment_id: UUID, participant_id: UUID) -> int:
         stmt = select(func.count(AssessmentAttempt.id)).where(
@@ -151,6 +151,21 @@ class ParticipantRepository:
         stmt = select(AssessmentAttempt).where(AssessmentAttempt.id == attempt_id).with_for_update()
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def get_due_attempts_for_update(self, now: datetime, limit: int = 100) -> list[AssessmentAttempt]:
+        stmt = (
+            select(AssessmentAttempt)
+            .where(
+                AssessmentAttempt.status.in_(["in_progress", "expired"]),
+                AssessmentAttempt.submitted_at.is_(None),
+                AssessmentAttempt.deadline.is_not(None),
+                AssessmentAttempt.deadline <= now,
+            )
+            .order_by(AssessmentAttempt.deadline.asc(), AssessmentAttempt.id.asc())
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        return list((await self.db.execute(stmt)).scalars().all())
 
     async def get_integrity_event(self, event_id: UUID) -> IntegrityEvent | None:
         result = await self.db.execute(select(IntegrityEvent).where(IntegrityEvent.id == event_id))

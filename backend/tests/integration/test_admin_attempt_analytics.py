@@ -205,7 +205,7 @@ async def test_admin_attempt_analytics_date_range_filter(client, auth_headers, d
 
 
 @pytest.mark.asyncio
-async def test_admin_analytics_expires_only_due_attempts_before_summary_and_list(
+async def test_admin_analytics_finalizes_due_attempts_before_summary_and_list(
     client,
     auth_headers,
     db_session,
@@ -296,13 +296,18 @@ async def test_admin_analytics_expires_only_due_attempts_before_summary_and_list
     body = response.json()
     assert body["summary"]["total_attempts"] == 9
     assert body["summary"]["in_progress_count"] == 2
-    assert body["summary"]["expired_count"] == 4
+    assert body["summary"]["submitted_count"] == 6, [
+        (item["participant_name"], item["status"], item["submission_type"])
+        for item in body["items"]
+    ]
+    assert body["summary"]["completed_attempts"] == 6
+    assert body["summary"]["expired_count"] == 1
     list_statuses = {item["id"]: item["status"] for item in body["items"]}
     assert list_statuses[str(attempts["future"].id)] == "in_progress"
-    assert list_statuses[str(attempts["overdue"].id)] == "expired"
-    assert list_statuses[str(attempts["exact"].id)] == "expired"
+    assert list_statuses[str(attempts["overdue"].id)] == "submitted"
+    assert list_statuses[str(attempts["exact"].id)] == "submitted"
     assert list_statuses[str(attempts["submitted"].id)] == "submitted"
-    assert list_statuses[str(attempts["expired"].id)] == "expired"
+    assert list_statuses[str(attempts["expired"].id)] == "submitted"
     assert str(attempts["outside_date_range"].id) not in list_statuses
 
     filtered_in_progress = await client.get(
@@ -327,8 +332,8 @@ async def test_admin_analytics_expires_only_due_attempts_before_summary_and_list
     assert attempts["exact"].updated_at == fixed_now
     assert attempts["future"].updated_at == fixed_now - timedelta(days=1)
     assert attempts["submitted"].updated_at == fixed_now - timedelta(days=1)
-    assert attempts["expired"].updated_at == fixed_now - timedelta(days=1)
-    assert attempts["outside_date_range"].status == "expired"
+    assert attempts["expired"].updated_at == fixed_now
+    assert attempts["outside_date_range"].status == "submitted"
     assert attempts["outside_date_range"].updated_at == fixed_now
 
     expired_updated_at = attempts["overdue"].updated_at
@@ -341,7 +346,7 @@ async def test_admin_analytics_expires_only_due_attempts_before_summary_and_list
     await db_session.refresh(attempts["overdue"])
     assert attempts["overdue"].updated_at == expired_updated_at
     assert repeated.json()["summary"]["in_progress_count"] == 2
-    assert repeated.json()["summary"]["expired_count"] == 4
+    assert repeated.json()["summary"]["expired_count"] == 1
 
 
 @pytest.mark.asyncio

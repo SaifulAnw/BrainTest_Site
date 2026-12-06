@@ -438,6 +438,11 @@ export function AttemptsPage() {
                       >
                         {row.status}
                       </span>
+                      {row.status === 'submitted' && (
+                        <div className="mt-1 text-xs text-slate-500">
+                          {row.submission_type === 'timeout' ? 'Auto (deadline)' : 'Manual'}
+                        </div>
+                      )}
                       {row.grading_status === 'pending' && (
                         <div className="mt-1 text-xs font-medium text-amber-700">Pending grading</div>
                       )}

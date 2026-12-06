@@ -245,9 +245,16 @@ export function AttemptDetailPage() {
             <span className="font-mono text-xs">{attempt.id}</span>
           </p>
         </div>
-        <span className="rounded border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-800">
-          {attempt.status}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-800">
+            {attempt.status}
+          </span>
+          {attempt.status === 'submitted' && (
+            <span className="text-xs text-slate-500">
+              {attempt.submission_type === 'timeout' ? 'Auto-submitted (deadline)' : 'Submitted manually'}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -326,9 +333,15 @@ export function AttemptDetailPage() {
         </h3>
         {gradingError && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{gradingError}</p>}
         {questions.map((q, idx) => {
+          const blankEssayNotRequired =
+            q.question_type === 'essay' &&
+            q.grading_status === 'not_required' &&
+            !(q.answer_text ?? '').trim()
           const statusInfo = q.question_type === 'essay'
             ? q.grading_status === 'graded'
               ? { label: 'Sudah dinilai', badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700' }
+              : blankEssayNotRequired
+                ? { label: 'Tidak perlu dinilai', badgeClass: 'border-slate-200 bg-slate-100 text-slate-700' }
               : { label: 'Menunggu penilaian', badgeClass: 'border-amber-200 bg-amber-50 text-amber-800' }
             : getAnswerStatusLabel(q.is_correct, q.selected_option_id, attempt.status === 'submitted')
           const gradeInput = gradeInputs[q.question_id] ?? {
@@ -377,11 +390,14 @@ export function AttemptDetailPage() {
                   <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
                     Jawaban peserta: <span className="font-medium">{q.answer_text?.trim() ? q.answer_text : 'Tidak dijawab'}</span>
                   </p>
+                  {blankEssayNotRequired && (
+                    <p className="mt-1 text-xs text-slate-500">Jawaban kosong diberi nilai 0 otomatis.</p>
+                  )}
                   {q.reference_answer && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">Reference answer: <span className="font-medium">{q.reference_answer}</span></p>}
                   {q.rubric && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">Rubric: <span className="font-medium">{q.rubric}</span></p>}
                   {q.grading_feedback && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">Feedback: <span className="font-medium">{q.grading_feedback}</span></p>}
                   {q.graded_at && <p className="mt-1 text-xs text-slate-500">Dinilai oleh Admin {q.graded_by} · {formatWib(q.graded_at)}</p>}
-                  {attempt.status === 'submitted' ? (
+                  {attempt.status === 'submitted' && !blankEssayNotRequired ? (
                     <div className="mt-4 grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-3">
                       <label className="text-sm font-medium text-slate-800">
                         Nilai (maks. {q.points})

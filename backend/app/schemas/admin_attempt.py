@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -49,6 +50,7 @@ class AdminAttemptListItem(BaseModel):
     participant_name: str
     participant_code: str | None = None
     status: str
+    submission_type: Literal["manual", "timeout"]
     grading_status: str
     started_at: datetime | None = None
     deadline: datetime | None = None

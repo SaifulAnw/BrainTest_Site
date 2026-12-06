@@ -26,6 +26,7 @@ export interface AdminAttemptListItem {
   participant_name: string
   participant_code: string | null
   status: string
+  submission_type: 'manual' | 'timeout'
   grading_status: 'not_started' | 'pending' | 'complete'
   started_at: string | null
   deadline: string | null

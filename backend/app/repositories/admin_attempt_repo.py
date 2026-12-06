@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select, update
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.assessment import Assessment
@@ -53,19 +53,6 @@ class AdminAttemptRepository:
             .with_for_update()
         )
         return result.scalar_one_or_none()
-
-    async def expire_due_attempts(self, now: datetime) -> int:
-        result = await self.db.execute(
-            update(AssessmentAttempt)
-            .where(
-                AssessmentAttempt.status == "in_progress",
-                AssessmentAttempt.deadline.is_not(None),
-                AssessmentAttempt.deadline <= now,
-            )
-            .values(status="expired", updated_at=now)
-            .execution_options(synchronize_session="fetch")
-        )
-        return int(result.rowcount or 0)
 
     @staticmethod
     def build_filters(
@@ -200,6 +187,13 @@ class AdminAttemptRepository:
         is_completed = AssessmentAttempt.grading_status == "complete"
         is_pending = AssessmentAttempt.grading_status == "pending"
         answered = AttemptResponse.selected_option_id.is_not(None)
+        essay_scored = is_essay & is_completed & or_(
+            AttemptResponse.grading_status == "graded",
+            and_(
+                AttemptResponse.grading_status == "not_required",
+                AttemptResponse.score_earned == 0,
+            ),
+        )
         correct_count = func.sum(
             case((~is_essay & is_completed & AttemptResponse.is_correct.is_(True), 1), else_=0)
         )
@@ -221,11 +215,11 @@ class AdminAttemptRepository:
         completed_count = func.sum(case((is_completed, 1), else_=0))
         pending_count = func.sum(case((is_pending, 1), else_=0))
         essay_graded_count = func.sum(
-            case((is_essay & is_completed & (AttemptResponse.grading_status == "graded"), 1), else_=0)
+            case((essay_scored, 1), else_=0)
         )
         essay_score_total = func.sum(
             case(
-                (is_essay & is_completed & (AttemptResponse.grading_status == "graded"), AttemptResponse.score_earned),
+                (essay_scored, AttemptResponse.score_earned),
                 else_=None,
             )
         )

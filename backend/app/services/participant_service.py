@@ -88,10 +88,13 @@ class ParticipantService:
                 )
                 if candidate_attempt is None:
                     raise UnauthorizedError("Invalid session credential")
-                if candidate_attempt.deadline is not None and now >= candidate_attempt.deadline:
-                    if candidate_attempt.status == "in_progress":
-                        await self.repo.mark_attempt_expired(candidate_attempt)
-                        await self.db.commit()
+                if (
+                    candidate_attempt.deadline is not None
+                    and now >= candidate_attempt.deadline
+                    and candidate_attempt.status in {"in_progress", "expired"}
+                ):
+                    await self._finalize_attempt_if_due(candidate_attempt, now)
+                    await self.db.commit()
                     raise UnauthorizedError("Attempt has expired")
                 if candidate_attempt.status != "in_progress":
                     raise UnauthorizedError("Attempt is not active")
@@ -144,7 +147,7 @@ class ParticipantService:
             )
             if existing_in_progress is not None:
                 if existing_in_progress.deadline is not None and now >= existing_in_progress.deadline:
-                    await self.repo.mark_attempt_expired(existing_in_progress)
+                    await self._finalize_attempt_if_due(existing_in_progress, now)
                     expired_changed = True
                 else:
                     raise UnauthorizedError("Valid session credential is required to resume an active attempt")
@@ -231,9 +234,10 @@ class ParticipantService:
         )
 
         if attempt.deadline is not None and now >= attempt.deadline:
-            if attempt.status == "in_progress":
-                await self.repo.mark_attempt_expired(attempt)
-                await self.db.commit()
+            if attempt.status in {"in_progress", "expired"}:
+                finalized = await self._finalize_attempt_if_due(attempt, now)
+                if finalized:
+                    await self.db.commit()
             raise ConflictError("Attempt deadline has passed")
 
         if attempt.recovery_token_expires_at is not None and now >= attempt.recovery_token_expires_at:
@@ -242,6 +246,143 @@ class ParticipantService:
         if attempt.status != "in_progress":
             raise ConflictError(f"Attempt cannot be modified in status '{attempt.status}'")
         return attempt
+
+    async def _finalize_attempt_if_due(self, attempt: AssessmentAttempt, now: datetime) -> bool:
+        if (
+            attempt.status not in {"in_progress", "expired"}
+            or attempt.deadline is None
+            or now < attempt.deadline
+        ):
+            return False
+        assessment = await self.repo.get_assessment(attempt.assessment_id)
+        if assessment is None:
+            raise NotFoundError("Assessment not found")
+        await self._finalize_attempt(
+            attempt,
+            assessment,
+            attempt.deadline,
+            submission_type="timeout",
+        )
+        attempt.updated_at = now
+        return True
+
+    async def finalize_due_attempts(self, now: datetime | None = None) -> int:
+        finalized_at = now or self._utc_now()
+        attempts = await self.repo.get_due_attempts_for_update(finalized_at)
+        for attempt in attempts:
+            await self._finalize_attempt_if_due(attempt, finalized_at)
+        return len(attempts)
+
+    async def _finalize_attempt(
+        self,
+        attempt: AssessmentAttempt,
+        assessment,
+        submitted_at: datetime,
+        *,
+        submission_type: str,
+    ) -> None:
+        snapshots = await self.repo.get_snapshots_by_attempt(attempt.id)
+        responses = await self.repo.list_responses_by_attempt(attempt.id)
+        response_map = {response.question_id: response for response in responses}
+        snapshot_correct_options: dict[UUID, set[UUID]] = {}
+        legacy_question_ids: list[UUID] = []
+        for snapshot in snapshots:
+            if snapshot.question_type == "essay":
+                continue
+            options = snapshot.options if isinstance(snapshot.options, list) else []
+            if any(isinstance(option, dict) and isinstance(option.get("is_correct"), bool) for option in options):
+                snapshot_correct_options[snapshot.question_id] = {
+                    UUID(str(option["id"]))
+                    for option in options
+                    if isinstance(option, dict) and option.get("is_correct") is True and "id" in option
+                }
+            else:
+                legacy_question_ids.append(snapshot.question_id)
+        correct_map = await self.repo.get_correct_options_by_question_ids(legacy_question_ids)
+
+        total_score = 0
+        max_possible_score = 0
+        correct_count = 0
+        incorrect_count = 0
+        unanswered_count = 0
+        has_pending_essay = False
+
+        for snapshot in snapshots:
+            max_possible_score += snapshot.points
+            response = response_map.get(snapshot.question_id)
+            if snapshot.question_type == "essay":
+                answer_is_blank = response is None or not (response.answer_text or "").strip()
+                if submission_type == "timeout" and answer_is_blank:
+                    if response is None:
+                        response = AttemptResponse(
+                            attempt_id=attempt.id,
+                            question_id=snapshot.question_id,
+                        )
+                        self.db.add(response)
+                        response_map[snapshot.question_id] = response
+                    response.score_earned = 0
+                    response.is_correct = None
+                    response.grading_status = "not_required"
+                else:
+                    has_pending_essay = True
+                    if response is None:
+                        response = AttemptResponse(
+                            attempt_id=attempt.id,
+                            question_id=snapshot.question_id,
+                        )
+                        self.db.add(response)
+                        response_map[snapshot.question_id] = response
+                    response.grading_status = "pending"
+                    response.is_correct = None
+                    response.score_earned = None
+                if answer_is_blank:
+                    unanswered_count += 1
+                continue
+
+            selected_option_id = response.selected_option_id if response else None
+            if selected_option_id is None:
+                unanswered_count += 1
+                if response is not None:
+                    response.is_correct = False
+                    response.score_earned = 0
+                    response.grading_status = "not_required"
+            elif (
+                selected_option_id in snapshot_correct_options[snapshot.question_id]
+                if snapshot.question_id in snapshot_correct_options
+                else correct_map.get(snapshot.question_id) == selected_option_id
+            ):
+                correct_count += 1
+                total_score += snapshot.points
+                if response is not None:
+                    response.is_correct = True
+                    response.score_earned = snapshot.points
+                    response.grading_status = "not_required"
+            else:
+                incorrect_count += 1
+                if response is not None:
+                    response.is_correct = False
+                    response.score_earned = 0
+                    response.grading_status = "not_required"
+
+        attempt.status = "submitted"
+        attempt.submission_type = submission_type
+        attempt.grading_status = "pending" if has_pending_essay else "complete"
+        attempt.submitted_at = submitted_at
+        if attempt.started_at is not None:
+            attempt.total_duration_seconds = max(0, int((submitted_at - attempt.started_at).total_seconds()))
+        attempt.max_possible_score = max_possible_score
+        attempt.correct_count = correct_count
+        attempt.incorrect_count = incorrect_count
+        attempt.unanswered_count = unanswered_count
+        if has_pending_essay:
+            attempt.total_score = None
+            attempt.percentage = None
+            attempt.passed = None
+        else:
+            percentage = round((total_score / max_possible_score) * 100, 2) if max_possible_score > 0 else 0.0
+            attempt.total_score = total_score
+            attempt.percentage = percentage
+            attempt.passed = percentage >= assessment.passing_score
 
     async def save_answer(
         self,
@@ -304,115 +445,21 @@ class ParticipantService:
             if assessment is None:
                 raise NotFoundError("Assessment not found")
 
-            snapshots = await self.repo.get_snapshots_by_attempt(attempt.id)
-            responses = await self.repo.list_responses_by_attempt(attempt.id)
-            response_map = {r.question_id: r for r in responses}
-            snapshot_correct_options: dict[UUID, set[UUID]] = {}
-            legacy_question_ids: list[UUID] = []
-            for snapshot in snapshots:
-                if snapshot.question_type == "essay":
-                    continue
-                options = snapshot.options if isinstance(snapshot.options, list) else []
-                if any(isinstance(option, dict) and isinstance(option.get("is_correct"), bool) for option in options):
-                    snapshot_correct_options[snapshot.question_id] = {
-                        UUID(str(option["id"]))
-                        for option in options
-                        if isinstance(option, dict) and option.get("is_correct") is True and "id" in option
-                    }
-                else:
-                    legacy_question_ids.append(snapshot.question_id)
-            correct_map = await self.repo.get_correct_options_by_question_ids(legacy_question_ids)
-
-            total_score = 0
-            max_possible_score = 0
-            correct_count = 0
-            incorrect_count = 0
-            unanswered_count = 0
-            has_pending_essay = False
-
-            for snap in snapshots:
-                max_possible_score += snap.points
-                resp = response_map.get(snap.question_id)
-                if snap.question_type == "essay":
-                    has_pending_essay = True
-                    if resp is None:
-                        resp = AttemptResponse(
-                            attempt_id=attempt.id,
-                            question_id=snap.question_id,
-                            grading_status="pending",
-                        )
-                        self.db.add(resp)
-                        response_map[snap.question_id] = resp
-                    else:
-                        resp.grading_status = "pending"
-                    resp.is_correct = None
-                    resp.score_earned = None
-                    if not (resp.answer_text or "").strip():
-                        unanswered_count += 1
-                    continue
-
-                selected_opt = resp.selected_option_id if resp else None
-                if selected_opt is None:
-                    unanswered_count += 1
-                    if resp is not None:
-                        resp.is_correct = False
-                        resp.score_earned = 0
-                        resp.grading_status = "not_required"
-                elif (
-                    selected_opt in snapshot_correct_options[snap.question_id]
-                    if snap.question_id in snapshot_correct_options
-                    else correct_map.get(snap.question_id) == selected_opt
-                ):
-                    correct_count += 1
-                    total_score += snap.points
-                    if resp is not None:
-                        resp.is_correct = True
-                        resp.score_earned = snap.points
-                        resp.grading_status = "not_required"
-                else:
-                    incorrect_count += 1
-                    if resp is not None:
-                        resp.is_correct = False
-                        resp.score_earned = 0
-                        resp.grading_status = "not_required"
-
-            attempt.status = "submitted"
-            attempt.grading_status = "pending" if has_pending_essay else "complete"
-            attempt.submitted_at = now
-            if attempt.started_at is not None:
-                attempt.total_duration_seconds = max(0, int((now - attempt.started_at).total_seconds()))
-            attempt.max_possible_score = max_possible_score
-            attempt.correct_count = correct_count
-            attempt.incorrect_count = incorrect_count
-            attempt.unanswered_count = unanswered_count
-            if has_pending_essay:
-                attempt.total_score = None
-                attempt.percentage = None
-                attempt.passed = None
-            else:
-                percentage = round((total_score / max_possible_score) * 100, 2) if max_possible_score > 0 else 0.0
-                attempt.total_score = total_score
-                attempt.percentage = percentage
-                attempt.passed = percentage >= assessment.passing_score
-
-            await self.db.flush()
+            await self._finalize_attempt(
+                attempt,
+                assessment,
+                now,
+                submission_type="manual",
+            )
             await self.db.commit()
 
-            show_final_result = assessment.show_results_to_participant and attempt.grading_status == "complete"
-            return SubmitAttemptResponse(
-                attempt_id=attempt.id,
-                status=attempt.status,
-                grading_status=attempt.grading_status,
-                submitted_at=now,
-                total_score=attempt.total_score if show_final_result else None,
-                max_possible_score=max_possible_score if assessment.show_results_to_participant else None,
-                percentage=attempt.percentage if show_final_result else None,
-                correct_count=attempt.correct_count if show_final_result else None,
-                incorrect_count=attempt.incorrect_count if show_final_result else None,
-                unanswered_count=attempt.unanswered_count if show_final_result else None,
-                passed=attempt.passed if show_final_result else None,
-                show_results_to_participant=assessment.show_results_to_participant,
+            submission = self._build_submit_response(
+                attempt,
+                show_results_to_participant=bool(assessment.show_results_to_participant),
             )
+            if submission is None:
+                raise ConflictError("Attempt was not finalized")
+            return submission
         except Exception:
             await self.db.rollback()
             raise
@@ -482,9 +529,10 @@ class ParticipantService:
             )
 
             if attempt.deadline is not None and now >= attempt.deadline:
-                if attempt.status == "in_progress":
-                    await self.repo.mark_attempt_expired(attempt)
-                    await self.db.commit()
+                if attempt.status in {"in_progress", "expired"}:
+                    finalized = await self._finalize_attempt_if_due(attempt, now)
+                    if finalized:
+                        await self.db.commit()
                 raise ConflictError("Attempt deadline has passed")
 
             if attempt.recovery_token_expires_at is not None and now >= attempt.recovery_token_expires_at:
@@ -512,7 +560,7 @@ class ParticipantService:
                     duplicate=True,
                 )
 
-            if attempt.status != "in_progress":
+            if attempt.status not in {"in_progress", "expired"}:
                 raise ConflictError(f"Attempt cannot be modified in status '{attempt.status}'")
 
             self._validate_integrity_event_policy(payload.event_type, assessment)
@@ -644,6 +692,7 @@ class ParticipantService:
         return SubmitAttemptResponse(
             attempt_id=attempt.id,
             status=attempt.status,
+            submission_type=attempt.submission_type,
             grading_status=attempt.grading_status,
             submitted_at=attempt.submitted_at,
             total_score=attempt.total_score if show_final_result else None,
@@ -675,12 +724,19 @@ class ParticipantService:
             )
 
             deadline_reached = (
-                attempt.status == "in_progress" and attempt.deadline is not None and now >= attempt.deadline
+                attempt.status in {"in_progress", "expired"}
+                and attempt.submitted_at is None
+                and attempt.deadline is not None
+                and now >= attempt.deadline
             )
             if deadline_reached:
-                await self.repo.mark_attempt_expired(attempt)
+                await self._finalize_attempt_if_due(attempt, now)
                 await self.db.commit()
-            elif attempt.recovery_token_expires_at is not None and now >= attempt.recovery_token_expires_at:
+            elif (
+                attempt.recovery_token_expires_at is not None
+                and now >= attempt.recovery_token_expires_at
+                and attempt.submission_type != "timeout"
+            ):
                 raise UnauthorizedError("Session credential has expired")
 
             assessment = await self.repo.get_assessment_for_update(attempt.assessment_id)

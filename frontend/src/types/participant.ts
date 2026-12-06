@@ -79,6 +79,7 @@ export interface SavedAnswerResponse {
 export interface SubmitAttemptResponse {
   attempt_id: string;
   status: string;
+  submission_type: 'manual' | 'timeout';
   grading_status: 'not_started' | 'pending' | 'complete';
   submitted_at: string;
   total_score: number | null;

@@ -73,6 +73,79 @@ async def create_published_assessment(
     return assessment, question, correct, access_token, raw_access_token
 
 
+async def create_timed_out_attempt(
+    client,
+    db_session,
+    *,
+    essay_answers: list[str | None],
+    essay_points: list[int] | None = None,
+    passing_score: int = 70,
+    save_multiple_choice: bool = True,
+):
+    assessment, question, correct_option, _, raw_access_token = await create_published_assessment(db_session)
+    assessment.passing_score = passing_score
+    points = essay_points or [5] * len(essay_answers)
+    essays = [
+        Question(
+            question_text=f"Timeout essay {index + 1}",
+            question_type="essay",
+            points=essay_points,
+        )
+        for index, essay_points in enumerate(points)
+    ]
+    db_session.add_all(essays)
+    await db_session.flush()
+    db_session.add_all(
+        AssessmentQuestion(
+            assessment_id=assessment.id,
+            question_id=essay.id,
+            display_order=index + 1,
+        )
+        for index, essay in enumerate(essays)
+    )
+    await db_session.flush()
+
+    started = await client.post(
+        "/api/v1/participant/sessions/start",
+        json={"access_token": raw_access_token, "full_name": "Timeout Participant"},
+    )
+    assert started.status_code == 201
+    attempt_id = UUID(started.json()["attempt"]["id"])
+    session_token = started.json()["session_token"]
+
+    if save_multiple_choice:
+        saved = await client.put(
+            f"/api/v1/participant/attempts/{attempt_id}/answers",
+            headers={"X-Participant-Session": session_token},
+            json={"question_id": str(question.id), "selected_option_id": str(correct_option.id)},
+        )
+        assert saved.status_code == 200
+
+    for essay, answer_text in zip(essays, essay_answers, strict=True):
+        if answer_text is not None:
+            saved = await client.put(
+                f"/api/v1/participant/attempts/{attempt_id}/answers",
+                headers={"X-Participant-Session": session_token},
+                json={"question_id": str(essay.id), "answer_text": answer_text},
+            )
+            assert saved.status_code == 200
+
+    event_id = uuid4()
+    event = await client.post(
+        f"/api/v1/participant/attempts/{attempt_id}/integrity-events",
+        headers={"X-Participant-Session": session_token},
+        json={"event_id": str(event_id), "event_type": "tab_hidden"},
+    )
+    assert event.status_code == 200
+
+    attempt = await db_session.get(AssessmentAttempt, attempt_id)
+    assert attempt is not None
+    attempt.deadline = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1)
+    attempt.recovery_token_expires_at = attempt.deadline
+    await db_session.flush()
+    return assessment, question, correct_option, essays, attempt, session_token, event_id
+
+
 @pytest.mark.asyncio
 async def test_participant_start_save_resume_and_submit(client, auth_headers, db_session):
     assessment, question, correct, _, raw_access_token = await create_published_assessment(
@@ -162,6 +235,400 @@ async def test_participant_start_save_resume_and_submit(client, auth_headers, db
         headers={"X-Participant-Session": session_token},
     )
     assert duplicate_submit.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_timeout_finalizes_saved_answers_and_preserves_integrity_events(
+    client,
+    auth_headers,
+    db_session,
+):
+    assessment, question, correct_option, essays, attempt, session_token, event_id = await create_timed_out_attempt(
+        client,
+        db_session,
+        essay_answers=["A saved essay response"],
+    )
+    essay = essays[0]
+    attempt_id = attempt.id
+    assessment_id = assessment.id
+    question_id = question.id
+    correct_option_id = correct_option.id
+    essay_id = essay.id
+    deadline = attempt.deadline
+    attempt.status = "expired"
+    await db_session.flush()
+
+    state_response = await client.get(
+        f"/api/v1/participant/attempts/{attempt_id}/state",
+        headers={"X-Participant-Session": session_token},
+    )
+    assert state_response.status_code == 200
+    state = state_response.json()
+    assert state["attempt"]["status"] == "submitted"
+    assert state["submission"]["submission_type"] == "timeout"
+    assert state["submission"]["grading_status"] == "pending"
+    assert state["submission"]["submitted_at"] == deadline.isoformat()
+    assert {answer["question_id"] for answer in state["saved_answers"]} == {
+        str(question_id),
+        str(essay_id),
+    }
+
+    responses = (
+        await db_session.execute(
+            select(AttemptResponse).where(AttemptResponse.attempt_id == attempt_id)
+        )
+    ).scalars().all()
+    response_map = {response.question_id: response for response in responses}
+    assert response_map[question_id].selected_option_id == correct_option_id
+    assert response_map[question_id].score_earned == question.points
+    assert response_map[essay_id].answer_text == "A saved essay response"
+    assert response_map[essay_id].grading_status == "pending"
+
+    listed = await client.get(
+        "/api/v1/admin/attempts",
+        headers=auth_headers,
+        params={"assessment_id": str(assessment_id)},
+    )
+    assert listed.status_code == 200
+    attempt_row = next(row for row in listed.json()["items"] if row["id"] == str(attempt_id))
+    assert attempt_row["status"] == "submitted"
+    assert attempt_row["submission_type"] == "timeout"
+    assert attempt_row["grading_status"] == "pending"
+    assert listed.json()["summary"]["pending_grading_count"] == 1
+
+    detail = await client.get(f"/api/v1/admin/attempts/{attempt_id}", headers=auth_headers)
+    assert detail.status_code == 200
+    detail_body = detail.json()
+    assert [event["id"] for event in detail_body["integrity_events"]] == [str(event_id)]
+    detail_questions = {item["question_id"]: item for item in detail_body["questions"]}
+    assert detail_questions[str(question_id)]["selected_option_id"] == str(correct_option_id)
+    assert detail_questions[str(question_id)]["selected_option_text"] == "Correct"
+    assert detail_questions[str(essay_id)]["answer_text"] == "A saved essay response"
+    assert detail_questions[str(essay_id)]["grading_status"] == "pending"
+
+    duplicate_state = await client.get(
+        f"/api/v1/participant/attempts/{attempt_id}/state",
+        headers={"X-Participant-Session": session_token},
+    )
+    assert duplicate_state.status_code == 200
+    assert duplicate_state.json()["submission"]["submitted_at"] == state["submission"]["submitted_at"]
+    await db_session.refresh(attempt)
+    assert attempt.total_score is None
+
+    graded = await client.put(
+        f"/api/v1/admin/attempts/{attempt_id}/questions/{essay_id}/grade",
+        headers=auth_headers,
+        json={"score": 4, "feedback": "Good response."},
+    )
+    assert graded.status_code == 200
+    await db_session.refresh(attempt)
+    assert attempt.grading_status == "complete"
+    assert attempt.total_score == 6
+    assert attempt.max_possible_score == 7
+    assert attempt.percentage == 85.71
+    assert attempt.passed is True
+
+    graded_detail = await client.get(f"/api/v1/admin/attempts/{attempt_id}", headers=auth_headers)
+    assert graded_detail.status_code == 200
+    graded_detail_body = graded_detail.json()
+    assert graded_detail_body["attempt"]["total_score"] == 6
+    assert graded_detail_body["attempt"]["max_possible_score"] == 7
+    graded_essay = next(item for item in graded_detail_body["questions"] if item["question_id"] == str(essay_id))
+    assert graded_essay["answer_text"] == "A saved essay response"
+    assert graded_essay["grading_status"] == "graded"
+    assert graded_essay["score_earned"] == 4
+
+    analytics = await client.get(
+        "/api/v1/admin/attempts",
+        headers=auth_headers,
+        params={"assessment_id": str(assessment_id)},
+    )
+    assert analytics.json()["summary"]["completed_attempts"] == 1
+    assert analytics.json()["summary"]["pending_grading_count"] == 0
+    assert analytics.json()["summary"]["pass_rate"] == 100
+    final_list = await client.get(
+        "/api/v1/admin/attempts",
+        headers=auth_headers,
+        params={"assessment_id": str(assessment_id)},
+    )
+    assert final_list.status_code == 200
+    final_row = next(row for row in final_list.json()["items"] if row["id"] == str(attempt_id))
+    assert final_row["submission_type"] == "timeout"
+    assert final_row["grading_status"] == "complete"
+    assert final_row["total_score"] == 6
+    assert final_row["max_possible_score"] == 7
+    assert final_row["percentage"] == 85.71
+    assert final_row["passed"] is True
+
+
+@pytest.mark.asyncio
+async def test_timeout_after_ten_saved_answers_keeps_detail_and_scores_them(
+    client,
+    auth_headers,
+    db_session,
+):
+    assessment, first_question, first_option, _, raw_access_token = await create_published_assessment(db_session)
+    additional_questions = [
+        Question(
+            question_text=f"Saved timeout question {index}",
+            points=2,
+            is_active=True,
+            is_deleted=False,
+        )
+        for index in range(2, 11)
+    ]
+    db_session.add_all(additional_questions)
+    await db_session.flush()
+
+    additional_options = [
+        QuestionOption(
+            question_id=question.id,
+            option_text=f"Correct option {index}",
+            is_correct=True,
+            display_order=0,
+        )
+        for index, question in enumerate(additional_questions, start=2)
+    ]
+    db_session.add_all(additional_options)
+    db_session.add_all(
+        AssessmentQuestion(
+            assessment_id=assessment.id,
+            question_id=question.id,
+            display_order=index,
+        )
+        for index, question in enumerate(additional_questions, start=1)
+    )
+    await db_session.flush()
+
+    started = await client.post(
+        "/api/v1/participant/sessions/start",
+        json={"access_token": raw_access_token, "full_name": "Ten Answer Participant"},
+    )
+    assert started.status_code == 201
+    attempt_id = UUID(started.json()["attempt"]["id"])
+    session_token = started.json()["session_token"]
+    question_options = [(first_question, first_option), *zip(additional_questions, additional_options, strict=True)]
+
+    for question, option in question_options:
+        saved = await client.put(
+            f"/api/v1/participant/attempts/{attempt_id}/answers",
+            headers={"X-Participant-Session": session_token},
+            json={"question_id": str(question.id), "selected_option_id": str(option.id)},
+        )
+        assert saved.status_code == 200
+
+    attempt = await db_session.get(AssessmentAttempt, attempt_id)
+    assert attempt is not None
+    attempt.deadline = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1)
+    attempt.recovery_token_expires_at = attempt.deadline
+    await db_session.flush()
+
+    state = await client.get(
+        f"/api/v1/participant/attempts/{attempt_id}/state",
+        headers={"X-Participant-Session": session_token},
+    )
+    assert state.status_code == 200
+    submission = state.json()["submission"]
+    assert submission["submission_type"] == "timeout"
+    assert submission["grading_status"] == "complete"
+    assert submission["total_score"] == 20
+    assert submission["max_possible_score"] == 20
+    assert submission["percentage"] == 100
+    assert submission["passed"] is True
+
+    responses = (
+        await db_session.execute(
+            select(AttemptResponse).where(AttemptResponse.attempt_id == attempt_id)
+        )
+    ).scalars().all()
+    assert len(responses) == 10
+    assert all(response.selected_option_id is not None for response in responses)
+    assert all(response.score_earned == 2 for response in responses)
+
+    detail = await client.get(f"/api/v1/admin/attempts/{attempt_id}", headers=auth_headers)
+    assert detail.status_code == 200
+    detail_questions = {item["question_id"]: item for item in detail.json()["questions"]}
+    assert len(detail_questions) == 10
+    assert all(item["selected_option_id"] is not None for item in detail_questions.values())
+    assert all(item["selected_option_text"].startswith("Correct") for item in detail_questions.values())
+
+    attempts = await client.get(
+        "/api/v1/admin/attempts",
+        headers=auth_headers,
+        params={"assessment_id": str(assessment.id)},
+    )
+    assert attempts.status_code == 200
+    row = next(item for item in attempts.json()["items"] if item["id"] == str(attempt_id))
+    assert row["submission_type"] == "timeout"
+    assert row["total_score"] == 20
+    assert row["max_possible_score"] == 20
+    assert row["passed"] is True
+
+
+@pytest.mark.parametrize("operation", ["save_answer", "integrity_event", "submit"])
+@pytest.mark.asyncio
+async def test_timed_out_attempt_rejects_late_participant_actions(
+    operation,
+    client,
+    auth_headers,
+    db_session,
+):
+    _, question, correct_option, _, attempt, session_token, _ = await create_timed_out_attempt(
+        client,
+        db_session,
+        essay_answers=["A saved essay response"],
+    )
+    attempt_id = attempt.id
+
+    state_response = await client.get(
+        f"/api/v1/participant/attempts/{attempt_id}/state",
+        headers={"X-Participant-Session": session_token},
+    )
+    assert state_response.status_code == 200
+    assert state_response.json()["attempt"]["status"] == "submitted"
+
+    if operation == "save_answer":
+        response = await client.put(
+            f"/api/v1/participant/attempts/{attempt_id}/answers",
+            headers={"X-Participant-Session": session_token},
+            json={
+                "question_id": str(question.id),
+                "selected_option_id": str(correct_option.id),
+            },
+        )
+    elif operation == "integrity_event":
+        response = await client.post(
+            f"/api/v1/participant/attempts/{attempt_id}/integrity-events",
+            headers={"X-Participant-Session": session_token},
+            json={"event_id": str(uuid4()), "event_type": "focus_lost"},
+        )
+    else:
+        response = await client.post(
+            f"/api/v1/participant/attempts/{attempt_id}/submit",
+            headers={"X-Participant-Session": session_token},
+        )
+
+    assert response.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_timeout_blank_essays_are_zero_and_do_not_block_other_grading(
+    client,
+    auth_headers,
+    db_session,
+):
+    assessment, _, _, essays, attempt, session_token, _ = await create_timed_out_attempt(
+        client,
+        db_session,
+        essay_answers=["Answered essay", None],
+        essay_points=[5, 3],
+        passing_score=40,
+    )
+    answered_essay, blank_essay = essays
+    listed = await client.get(
+        "/api/v1/admin/attempts",
+        headers=auth_headers,
+        params={"assessment_id": str(assessment.id)},
+    )
+    assert listed.status_code == 200
+    listed_attempt = next(row for row in listed.json()["items"] if row["id"] == str(attempt.id))
+    assert listed_attempt["status"] == "submitted"
+    assert listed_attempt["submission_type"] == "timeout"
+    assert listed_attempt["grading_status"] == "pending"
+
+    state = await client.get(
+        f"/api/v1/participant/attempts/{attempt.id}/state",
+        headers={"X-Participant-Session": session_token},
+    )
+    assert state.status_code == 200
+    assert state.json()["submission"]["grading_status"] == "pending"
+
+    responses = (
+        await db_session.execute(
+            select(AttemptResponse).where(AttemptResponse.attempt_id == attempt.id)
+        )
+    ).scalars().all()
+    response_map = {response.question_id: response for response in responses}
+    assert response_map[answered_essay.id].grading_status == "pending"
+    assert response_map[blank_essay.id].answer_text is None
+    assert response_map[blank_essay.id].score_earned == 0
+    assert response_map[blank_essay.id].grading_status == "not_required"
+
+    graded = await client.put(
+        f"/api/v1/admin/attempts/{attempt.id}/questions/{answered_essay.id}/grade",
+        headers=auth_headers,
+        json={"score": 2, "feedback": "Partial credit."},
+    )
+    assert graded.status_code == 200
+    await db_session.refresh(attempt)
+    assert attempt.grading_status == "complete"
+    assert attempt.total_score == 4
+    assert attempt.max_possible_score == 10
+    assert attempt.percentage == 40
+    assert attempt.passed is True
+
+    analytics = await client.get(
+        "/api/v1/admin/attempts",
+        headers=auth_headers,
+        params={"assessment_id": str(assessment.id)},
+    )
+    assert analytics.status_code == 200
+    assert analytics.json()["summary"]["completed_attempts"] == 1
+    assert analytics.json()["summary"]["pass_rate"] == 100
+    essay_analysis = {item["question_id"]: item for item in analytics.json()["question_analysis"]}
+    assert essay_analysis[str(blank_essay.id)]["average_score"] == 0
+    assert essay_analysis[str(blank_essay.id)]["graded_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_timeout_with_all_essays_blank_completes_at_zero(
+    client,
+    auth_headers,
+    db_session,
+):
+    assessment, _, _, essays, attempt, session_token, _ = await create_timed_out_attempt(
+        client,
+        db_session,
+        essay_answers=[None, None],
+        essay_points=[5, 3],
+        save_multiple_choice=False,
+    )
+    state = await client.get(
+        f"/api/v1/participant/attempts/{attempt.id}/state",
+        headers={"X-Participant-Session": session_token},
+    )
+    assert state.status_code == 200
+    submission = state.json()["submission"]
+    assert submission["submission_type"] == "timeout"
+    assert submission["grading_status"] == "complete"
+    assert submission["total_score"] == 0
+    assert submission["max_possible_score"] == 10
+    assert submission["percentage"] == 0
+    assert submission["passed"] is False
+    assert submission["unanswered_count"] == 3
+
+    responses = (
+        await db_session.execute(
+            select(AttemptResponse).where(
+                AttemptResponse.attempt_id == attempt.id,
+                AttemptResponse.question_id.in_([essay.id for essay in essays]),
+            )
+        )
+    ).scalars().all()
+    assert len(responses) == 2
+    assert all(response.score_earned == 0 for response in responses)
+    assert all(response.grading_status == "not_required" for response in responses)
+
+    listed = await client.get(
+        "/api/v1/admin/attempts",
+        headers=auth_headers,
+        params={"assessment_id": str(assessment.id)},
+    )
+    assert listed.status_code == 200
+    row = next(item for item in listed.json()["items"] if item["id"] == str(attempt.id))
+    assert row["submission_type"] == "timeout"
+    assert row["grading_status"] == "complete"
+    assert listed.json()["summary"]["pending_grading_count"] == 0
 
 
 @pytest.mark.asyncio
@@ -525,9 +992,12 @@ async def test_expired_attempt_is_marked_before_expired_credential_rejection(
     )
 
     assert response.status_code == 200
-    assert response.json()["attempt"]["status"] == "expired"
+    assert response.json()["attempt"]["status"] == "submitted"
+    assert response.json()["submission"]["submission_type"] == "timeout"
+    assert response.json()["attempt"]["grading_status"] == "complete"
     await db_session.refresh(attempt)
-    assert attempt.status == "expired"
+    assert attempt.status == "submitted"
+    assert attempt.submission_type == "timeout"
 
 
 @pytest.mark.asyncio
