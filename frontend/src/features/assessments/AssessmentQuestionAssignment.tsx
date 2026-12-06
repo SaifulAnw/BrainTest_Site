@@ -191,7 +191,7 @@ export function AssessmentQuestionAssignment({ assessment }: { assessment: Asses
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <div className="rounded-md border px-3 py-2 text-sm"><span className="text-slate-500">Duration:</span> <span className="font-medium">{assessment.duration_seconds ? `${Math.floor(assessment.duration_seconds / 60)} min` : 'Not set'}</span></div>
-              <div className="rounded-md border px-3 py-2 text-sm"><span className="text-slate-500">Passing score:</span> <span className="font-medium">{assessment.passing_score}</span></div>
+              <div className="rounded-md border px-3 py-2 text-sm"><span className="text-slate-500">Passing Grade (%):</span> <span className="font-medium">{assessment.passing_score}%</span></div>
               <div className="rounded-md border px-3 py-2 text-sm"><span className="text-slate-500">Difficulty:</span> <span className="font-medium">Easy {difficultyCounts.easy}, Medium {difficultyCounts.medium}, Hard {difficultyCounts.hard}</span></div>
             </div>
             <div className="mt-5 space-y-4">

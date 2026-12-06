@@ -154,5 +154,5 @@ class AdminAttemptService:
         attempt.correct_count = correct_count
         attempt.incorrect_count = incorrect_count
         attempt.unanswered_count = unanswered_count
-        attempt.passed = total_score >= assessment.passing_score
+        attempt.passed = attempt.percentage >= assessment.passing_score
         await self.repo.db.flush()

@@ -16,7 +16,7 @@ async def create_submitted_essay_attempt(client, db_session):
     assessment = Assessment(
         title="Essay grading assessment",
         duration_seconds=1800,
-        passing_score=5,
+        passing_score=70,
         max_attempts=2,
         status="published",
         created_by=admin.id,
@@ -182,7 +182,7 @@ async def test_manual_grading_finalizes_scores_and_analytics_only_after_all_essa
     assert attempt["total_score"] == 6
     assert attempt["max_possible_score"] == 10
     assert attempt["percentage"] == 60
-    assert attempt["passed"] is True
+    assert attempt["passed"] is False
     essay_review = next(item for item in finalized.json()["questions"] if item["question_type"] == "essay")
     assert essay_review["score_earned"] == 3
     assert essay_review["grading_feedback"] == "Clear explanation."
@@ -197,7 +197,8 @@ async def test_manual_grading_finalizes_scores_and_analytics_only_after_all_essa
     assert summary["completed_attempts"] == 1
     assert summary["pending_grading_count"] == 0
     assert summary["average_percentage"] == 60.0
-    assert summary["pass_rate"] == 100
+    assert summary["pass_rate"] == 0
+    assert summary["failure_rate"] == 100
     essay_analysis = next(
         item for item in finalized_analytics.json()["question_analysis"] if item["question_type"] == "essay"
     )
@@ -213,9 +214,20 @@ async def test_manual_grading_finalizes_scores_and_analytics_only_after_all_essa
     regraded = await client.put(
         grade_url,
         headers=auth_headers,
-        json={"score": 1, "feedback": "Updated feedback."},
+        json={"score": 5, "feedback": "Updated feedback."},
     )
     assert regraded.status_code == 200
+    updated_attempt = (await client.get(detail_url, headers=auth_headers)).json()["attempt"]
+    assert updated_attempt["total_score"] == 8
+    assert updated_attempt["percentage"] == 80
+    assert updated_attempt["passed"] is True
+
+    regraded_again = await client.put(
+        grade_url,
+        headers=auth_headers,
+        json={"score": 1, "feedback": "Updated again."},
+    )
+    assert regraded_again.status_code == 200
     updated_attempt = (await client.get(detail_url, headers=auth_headers)).json()["attempt"]
     assert updated_attempt["total_score"] == 4
     assert updated_attempt["percentage"] == 40
@@ -231,7 +243,7 @@ async def test_manual_grading_finalizes_scores_and_analytics_only_after_all_essa
         )
     ).scalar_one()
     assert unchanged_response.answer_text == "My explanation."
-    assert unchanged_response.grading_feedback == "Updated feedback."
+    assert unchanged_response.grading_feedback == "Updated again."
 
     after_submit_edit = await client.put(
         f"/api/v1/participant/attempts/{attempt_id}/answers",

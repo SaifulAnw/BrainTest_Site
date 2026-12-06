@@ -393,7 +393,7 @@ class ParticipantService:
                 percentage = round((total_score / max_possible_score) * 100, 2) if max_possible_score > 0 else 0.0
                 attempt.total_score = total_score
                 attempt.percentage = percentage
-                attempt.passed = total_score >= assessment.passing_score
+                attempt.passed = percentage >= assessment.passing_score
 
             await self.db.flush()
             await self.db.commit()

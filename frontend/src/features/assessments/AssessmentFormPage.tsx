@@ -14,7 +14,7 @@ const assessmentSchema = z.object({
   description: z.string().optional().or(z.literal('')),
   instructions: z.string().optional().or(z.literal('')),
   duration_seconds: z.number({ error: 'Duration must be a valid number' }).int('Duration must be a whole number').min(0, 'Duration cannot be negative'),
-  passing_score: z.number({ error: 'Passing score must be a valid number' }).int('Passing score must be a whole number').min(0, 'Passing score cannot be negative'),
+  passing_score: z.number({ error: 'Passing grade must be a valid number' }).int('Passing grade must be a whole number').min(0, 'Passing grade cannot be negative').max(100, 'Passing grade cannot exceed 100%'),
   max_attempts: z.number({ error: 'Maximum attempts must be a valid number' }).int('Maximum attempts must be a whole number').min(1, 'Maximum attempts must be at least 1').max(10, 'Maximum attempts cannot exceed 10'),
   randomize_questions: z.boolean(),
   question_count: z.number().int('Question count must be a whole number').min(1, 'Question count must be at least 1').nullable(),
@@ -144,7 +144,7 @@ export function AssessmentFormPage() {
           <section className="rounded-lg border border-slate-200 bg-white p-5"><h3 className="font-semibold">Scoring and limits</h3>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <NumberField form={form} name="duration_seconds" label="Duration (seconds)" min={0} />
-              <NumberField form={form} name="passing_score" label="Passing score" min={0} />
+              <NumberField form={form} name="passing_score" label="Passing Grade (%)" min={0} max={100} suffix="%" />
               <NumberField form={form} name="max_attempts" label="Maximum attempts" min={1} max={10} />
               <NumberField form={form} name="question_count" label="Question limit" min={1} nullable />
               <NumberField form={form} name="max_violations" label="Maximum violations" min={1} max={100} />
@@ -174,9 +174,9 @@ export function AssessmentFormPage() {
   )
 }
 
-function NumberField({ form, name, label, min, max, nullable = false }: { form: ReturnType<typeof useForm<AssessmentFormValues, unknown, AssessmentFormValues>>; name: 'duration_seconds' | 'passing_score' | 'max_attempts' | 'question_count' | 'max_violations'; label: string; min?: number; max?: number; nullable?: boolean }) {
+function NumberField({ form, name, label, min, max, nullable = false, suffix }: { form: ReturnType<typeof useForm<AssessmentFormValues, unknown, AssessmentFormValues>>; name: 'duration_seconds' | 'passing_score' | 'max_attempts' | 'question_count' | 'max_violations'; label: string; min?: number; max?: number; nullable?: boolean; suffix?: string }) {
   const error = form.formState.errors[name]
-  return <div><label htmlFor={name} className="mb-1.5 block text-sm font-medium">{label}</label><input id={name} type="number" min={min} max={max} className="h-10 w-full rounded-md border px-3 text-sm" {...form.register(name, { setValueAs: (value) => numberValue(value, nullable) })} />{error && <p className="mt-1 text-sm text-red-600">{typeof error.message === 'string' ? error.message : 'Enter a valid number'}</p>}</div>
+  return <div><label htmlFor={name} className="mb-1.5 block text-sm font-medium">{label}</label><div className="relative"><input id={name} type="number" min={min} max={max} className={`h-10 w-full rounded-md border px-3 text-sm ${suffix ? 'pr-8' : ''}`} {...form.register(name, { setValueAs: (value) => numberValue(value, nullable) })} />{suffix && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500">{suffix}</span>}</div>{error && <p className="mt-1 text-sm text-red-600">{typeof error.message === 'string' ? error.message : 'Enter a valid number'}</p>}</div>
 }
 
 function CheckboxField({ form, name, label }: { form: ReturnType<typeof useForm<AssessmentFormValues, unknown, AssessmentFormValues>>; name: 'randomize_questions' | 'require_fullscreen' | 'disable_copy_paste' | 'show_results_to_participant' | 'require_email' | 'require_participant_id'; label: string }) {

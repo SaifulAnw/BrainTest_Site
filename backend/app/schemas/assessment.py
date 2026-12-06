@@ -17,7 +17,7 @@ class AssessmentCreate(BaseModel):
     description: str | None = None
     instructions: str | None = None
     duration_seconds: int = Field(default=0, ge=0)
-    passing_score: int = Field(default=0, ge=0)
+    passing_score: int = Field(default=0, ge=0, le=100)
     max_attempts: int = Field(default=1, ge=1, le=10)
     randomize_questions: bool = False
     question_count: int | None = Field(default=None, ge=1)
@@ -42,7 +42,7 @@ class AssessmentUpdate(BaseModel):
     description: str | None = None
     instructions: str | None = None
     duration_seconds: int | None = Field(default=None, ge=0)
-    passing_score: int | None = Field(default=None, ge=0)
+    passing_score: int | None = Field(default=None, ge=0, le=100)
     max_attempts: int | None = Field(default=None, ge=1, le=10)
     randomize_questions: bool | None = None
     question_count: int | None = Field(default=None, ge=1)

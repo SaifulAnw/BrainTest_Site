@@ -122,6 +122,19 @@ describe('Assessment Management', () => {
     expect(createPayload.title).toBe('Midterm Exam')
   })
 
+  it('labels passing grade as a percentage and rejects values above 100', async () => {
+    renderWithRouter(<AssessmentFormPage />, '/admin/assessments/new')
+    await userEvent.type(screen.getByLabelText('Title'), 'Percentage Assessment')
+    const passingGrade = screen.getByLabelText('Passing Grade (%)')
+    expect(passingGrade).toHaveAttribute('min', '0')
+    expect(passingGrade).toHaveAttribute('max', '100')
+    await userEvent.type(passingGrade, '101')
+    await userEvent.click(screen.getByRole('button', { name: 'Create assessment' }))
+
+    expect(await screen.findByText('Passing grade cannot exceed 100%')).toBeInTheDocument()
+    expect(assessmentApi.create).not.toHaveBeenCalled()
+  })
+
   it('shows create API failures', async () => {
     vi.mocked(assessmentApi.create).mockRejectedValue({
       isAxiosError: true,

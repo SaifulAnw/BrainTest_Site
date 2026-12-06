@@ -47,6 +47,29 @@ async def test_create_assessment(client, auth_headers):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("passing_score", [-1, 101])
+async def test_create_assessment_rejects_passing_grade_out_of_range(client, auth_headers, passing_score):
+    response = await client.post(
+        "/api/v1/assessments",
+        headers=auth_headers,
+        json={"title": "Invalid passing grade", "passing_score": passing_score},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("passing_score", [-1, 101])
+async def test_update_assessment_rejects_passing_grade_out_of_range(client, auth_headers, passing_score):
+    created = await create_assessment(client, auth_headers)
+    response = await client.patch(
+        f"/api/v1/assessments/{created['id']}",
+        headers=auth_headers,
+        json={"passing_score": passing_score},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_assessment_availability_datetimes_normalize_to_utc(client, auth_headers):
     response = await client.post(
         "/api/v1/assessments",

@@ -68,7 +68,7 @@ export function AssessmentDetailPage() {
             <dl className="mt-4 grid gap-4 sm:grid-cols-2">
               <div><dt className="text-xs uppercase tracking-wide text-slate-400">Status</dt><dd className="mt-1 text-sm font-medium capitalize text-slate-800">{assessment.status}</dd></div>
               <div><dt className="text-xs uppercase tracking-wide text-slate-400">Duration</dt><dd className="mt-1 text-sm text-slate-800">{assessment.duration_seconds ? `${Math.floor(assessment.duration_seconds / 60)} min` : 'Not set'}</dd></div>
-              <div><dt className="text-xs uppercase tracking-wide text-slate-400">Passing score</dt><dd className="mt-1 text-sm text-slate-800">{assessment.passing_score}</dd></div>
+              <div><dt className="text-xs uppercase tracking-wide text-slate-400">Passing Grade (%)</dt><dd className="mt-1 text-sm text-slate-800">{assessment.passing_score}%</dd></div>
               <div><dt className="text-xs uppercase tracking-wide text-slate-400">Maximum attempts</dt><dd className="mt-1 text-sm text-slate-800">{assessment.max_attempts}</dd></div>
               <div><dt className="text-xs uppercase tracking-wide text-slate-400">Question limit</dt><dd className="mt-1 text-sm text-slate-800">{assessment.question_count ?? 'Not set'}</dd></div>
               <div><dt className="text-xs uppercase tracking-wide text-slate-400">Violation action</dt><dd className="mt-1 text-sm capitalize text-slate-800">{assessment.violation_action}</dd></div>

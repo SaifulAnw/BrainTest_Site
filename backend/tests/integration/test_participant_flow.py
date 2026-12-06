@@ -25,7 +25,7 @@ async def create_published_assessment(
     assessment = Assessment(
         title="Participant flow assessment",
         duration_seconds=3600,
-        passing_score=2,
+        passing_score=70,
         max_attempts=2,
         status="published",
         created_by=admin.id,
@@ -79,6 +79,8 @@ async def test_participant_start_save_resume_and_submit(client, auth_headers, db
         db_session,
         available=True,
     )
+    assessment.passing_score = 70
+    question.points = 20
 
     started = await client.post(
         "/api/v1/participant/sessions/start",
@@ -147,8 +149,8 @@ async def test_participant_start_save_resume_and_submit(client, auth_headers, db
     assert submitted.status_code == 200
     result = submitted.json()
     assert result["grading_status"] == "complete"
-    assert result["total_score"] == 2
-    assert result["max_possible_score"] == 2
+    assert result["total_score"] == 20
+    assert result["max_possible_score"] == 20
     assert result["percentage"] == 100
     assert result["correct_count"] == 1
     assert result["incorrect_count"] == 0
@@ -160,6 +162,81 @@ async def test_participant_start_save_resume_and_submit(client, auth_headers, db
         headers={"X-Participant-Session": session_token},
     )
     assert duplicate_submit.status_code == 409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("earned_score", "expected_passed"),
+    [(69, False), (70, True), (100, True)],
+)
+async def test_submission_uses_percentage_for_passing_grade(
+    client,
+    auth_headers,
+    db_session,
+    earned_score,
+    expected_passed,
+):
+    assessment, question, correct_option, _, raw_access_token = await create_published_assessment(db_session)
+    assessment.passing_score = 70
+    question.points = 69
+
+    additional_questions = [
+        Question(question_text=f"Question {points}", points=points, is_active=True, is_deleted=False)
+        for points in (1, 30)
+    ]
+    db_session.add_all(additional_questions)
+    await db_session.flush()
+
+    additional_options = [
+        QuestionOption(
+            question_id=additional_question.id,
+            option_text="Correct",
+            is_correct=True,
+            display_order=0,
+        )
+        for additional_question in additional_questions
+    ]
+    db_session.add_all(additional_options)
+    db_session.add_all(
+        AssessmentQuestion(
+            assessment_id=assessment.id,
+            question_id=additional_question.id,
+            display_order=index + 1,
+        )
+        for index, additional_question in enumerate(additional_questions)
+    )
+    await db_session.flush()
+
+    started = await client.post(
+        "/api/v1/participant/sessions/start",
+        json={"access_token": raw_access_token, "full_name": "Percentage Participant"},
+    )
+    assert started.status_code == 201
+    attempt_id = started.json()["attempt"]["id"]
+    session_token = started.json()["session_token"]
+
+    question_options = [
+        (question, correct_option),
+        *zip(additional_questions, additional_options, strict=True),
+    ]
+    selected_score = 0
+    for submitted_question, option in question_options:
+        if selected_score + submitted_question.points <= earned_score:
+            answer = await client.put(
+                f"/api/v1/participant/attempts/{attempt_id}/answers",
+                headers={"X-Participant-Session": session_token},
+                json={"question_id": str(submitted_question.id), "selected_option_id": str(option.id)},
+            )
+            assert answer.status_code == 200
+            selected_score += submitted_question.points
+
+    submitted = await client.post(
+        f"/api/v1/participant/attempts/{attempt_id}/submit",
+        headers={"X-Participant-Session": session_token},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["percentage"] == earned_score
+    assert submitted.json()["passed"] is expected_passed
 
 
 @pytest.mark.asyncio
