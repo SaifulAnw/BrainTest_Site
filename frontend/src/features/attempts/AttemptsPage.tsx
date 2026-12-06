@@ -282,42 +282,104 @@ export function AttemptsPage() {
           <h3 id="question-analysis-heading" className="font-semibold text-slate-950">Question Analysis</h3>
           <p className="mt-1 text-xs text-slate-500">Submitted attempts with a snapshot of each question</p>
           <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-left text-xs">
+            <table className="w-full min-w-[820px] text-left text-xs">
               <thead className="border-b border-slate-200 text-slate-500">
                 <tr>
-                  <th className="py-2 pr-3 font-medium">Question</th>
-                  <th className="px-2 py-2 text-right font-medium">Type</th>
-                  <th className="px-2 py-2 text-right font-medium">Attempts</th>
-                  <th className="px-2 py-2 text-right font-medium">Graded / Pending</th>
-                  <th className="px-2 py-2 text-right font-medium">Correct</th>
-                  <th className="px-2 py-2 text-right font-medium">Wrong</th>
-                  <th className="px-2 py-2 text-right font-medium">Blank</th>
-                  <th className="pl-2 py-2 text-right font-medium">Performance</th>
+                  <th className="py-3 pr-3 font-medium whitespace-nowrap">
+                    Question
+                  </th>
+                  <th className="px-2 py-3 text-right font-medium whitespace-nowrap">
+                    Type
+                  </th>
+                  <th className="px-2 py-3 text-right font-medium whitespace-nowrap">
+                    Attempts
+                  </th>
+                  <th className="px-2 py-3 text-right font-medium whitespace-nowrap">
+                    Graded
+                  </th>
+                  <th className="px-2 py-3 text-right font-medium whitespace-nowrap">
+                    Pending
+                  </th>
+                  <th className="px-2 py-3 text-right font-medium whitespace-nowrap">
+                    Correct
+                  </th>
+                  <th className="px-2 py-3 text-right font-medium whitespace-nowrap">
+                    Wrong
+                  </th>
+                  <th className="px-2 py-3 text-right font-medium whitespace-nowrap">
+                    Blank
+                  </th>
+                  <th className="pl-2 py-3 text-right font-medium whitespace-nowrap">
+                    Performance
+                  </th>
                 </tr>
               </thead>
+
               <tbody className="divide-y divide-slate-100">
                 {questionAnalysis.length === 0 ? (
-                  <tr><td colSpan={8} className="py-6 text-center text-slate-500">No submitted question data for these filters.</td></tr>
-                ) : questionAnalysis.map((question) => (
-                  <tr key={`${question.question_id}-${question.question_text}`}>
-                    <td className="max-w-52 py-2 pr-3 text-slate-700" title={question.question_text}>
-                      <span className="line-clamp-2">{question.question_text}</span>
-                    </td>
-                    <td className="px-2 py-2 text-right">{question.question_type === 'essay' ? 'Essay' : 'MC'}</td>
-                    <td className="px-2 py-2 text-right">{question.attempt_count}</td>
-                    <td className="px-2 py-2 text-right">
-                      {question.graded_count} / {question.pending_grading_count}
-                    </td>
-                    <td className="px-2 py-2 text-right text-emerald-700">{question.correct_count}</td>
-                    <td className="px-2 py-2 text-right text-red-700">{question.incorrect_count}</td>
-                    <td className="px-2 py-2 text-right text-amber-700">{question.unanswered_count}</td>
-                    <td className="pl-2 py-2 text-right font-medium">
-                      {question.question_type === 'essay'
-                        ? question.average_score === null ? '-' : `${question.average_score.toFixed(1)} pts`
-                        : question.correct_percentage === null ? '-' : `${question.correct_percentage.toFixed(1)}%`}
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="py-8 text-center text-slate-500"
+                    >
+                      No submitted question data for these filters.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  questionAnalysis.map((question) => (
+                    <tr
+                      key={`${question.question_id}-${question.question_text}`}
+                      className="hover:bg-slate-50/70 transition-colors"
+                    >
+                      <td
+                        className="max-w-64 py-3 pr-3 text-slate-700"
+                        title={question.question_text}
+                      >
+                        <span className="line-clamp-2">
+                          {question.question_text}
+                        </span>
+                      </td>
+
+                      <td className="px-2 py-3 text-right whitespace-nowrap text-slate-600">
+                        {question.question_type === 'essay' ? 'Essay' : 'MC'}
+                      </td>
+
+                      <td className="px-2 py-3 text-right tabular-nums text-slate-700">
+                        {question.attempt_count}
+                      </td>
+
+                      <td className="px-2 py-3 text-right tabular-nums text-emerald-700">
+                        {question.graded_count}
+                      </td>
+
+                      <td className="px-2 py-3 text-right tabular-nums text-amber-700">
+                        {question.pending_grading_count}
+                      </td>
+
+                      <td className="px-2 py-3 text-right tabular-nums text-emerald-700">
+                        {question.correct_count}
+                      </td>
+
+                      <td className="px-2 py-3 text-right tabular-nums text-red-700">
+                        {question.incorrect_count}
+                      </td>
+
+                      <td className="px-2 py-3 text-right tabular-nums text-amber-700">
+                        {question.unanswered_count}
+                      </td>
+
+                      <td className="pl-2 py-3 text-right font-medium tabular-nums whitespace-nowrap text-slate-800">
+                        {question.question_type === 'essay'
+                          ? question.average_score === null
+                            ? '-'
+                            : `${question.average_score.toFixed(1)} pts`
+                          : question.correct_percentage === null
+                            ? '-'
+                            : `${question.correct_percentage.toFixed(1)}%`}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
