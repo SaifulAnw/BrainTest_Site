@@ -17,6 +17,10 @@ BrainTest is an online assessment platform under active development. Admins can 
 5. When submitted or when time runs out, multiple-choice answers are graded automatically. An admin can review essay responses.
 6. The admin reviews results and integrity records in the dashboard.
 
+## Demo
+
+Watch the [BrainTest demo video](docs/Demo%20Web.mp4) to see the application workflow.
+
 ## Key features
 
 - **Assessment and question management:** categories, question banks, duration, passing score, attempt limits, and publication status.
@@ -25,6 +29,16 @@ BrainTest is an online assessment platform under active development. Admins can 
 - **Grading:** multiple-choice questions are graded automatically; admins can review and grade essay responses.
 - **Integrity monitoring:** assessments can configure fullscreen requirements, copy-and-paste restrictions, violation limits, and actions such as warnings or termination.
 - **Admin overview:** the dashboard shows assessment counts by status. Result analytics and other admin experiences are still being developed.
+
+## Technical highlights
+
+- **Automated attempt finalization:** attempts are finalized when their deadlines expire, while previously saved participant answers are preserved.
+- **Hybrid grading:** multiple-choice questions are scored automatically, while essay responses support manual evaluation.
+- **Token-based access:** participants can take assessments without creating individual user accounts.
+- **Integrity monitoring:** assessment violations are recorded, with configurable integrity policies.
+- **Database versioning:** Alembic manages incremental database schema changes.
+- **Modular backend architecture:** API routes, schemas, repositories, services, and database models are organized into separate modules.
+- **Automated testing:** backend and frontend test suites help validate application behavior.
 
 ## Technology
 
@@ -40,7 +54,7 @@ BrainTest is an online assessment platform under active development. Admins can 
 
 ### Requirements
 
-- Docker dan Docker Compose
+- Docker and Docker Compose
 - Git
 
 ### Setup
@@ -77,7 +91,7 @@ BrainTest is an online assessment platform under active development. Admins can 
    ```bash
    docker compose exec \
      -e ADMIN_EMAIL=admin@example.com \
-     -e ADMIN_PASSWORD="GantiDenganSandiKuat" \
+     -e ADMIN_PASSWORD="ReplaceWithAStrongPassword" \
      -e ADMIN_FULL_NAME="Administrator" \
      backend python scripts/create_admin.py
    ```
@@ -160,6 +174,7 @@ BrainTest/
 ├── frontend/
 │   └── src/          React application
 ├── docs/
+│   ├── Demo Web.mp4  Product demo video
 │   └── workflow.svg  Assessment workflow diagram
 ├── docker-compose.yml
 └── docker-compose.test.yml
