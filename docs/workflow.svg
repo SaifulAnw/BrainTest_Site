@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title description">
+  <title id="title">BrainTest assessment workflow</title>
+  <desc id="description">An admin prepares an assessment, participants enter with a token and take the test, then the system grades answers and the admin reviews results.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#eff6ff"/>
+    </linearGradient>
+    <linearGradient id="admin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4338ca"/>
+      <stop offset="1" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="participant" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0369a1"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <linearGradient id="result" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#047857"/>
+      <stop offset="1" stop-color="#10b981"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity=".09"/>
+    </filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#94a3b8" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+    </marker>
+    <style>
+      text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .title { fill: #0f172a; font-size: 30px; font-weight: 750; }
+      .subtitle { fill: #64748b; font-size: 15px; }
+      .node-title { fill: #0f172a; font-size: 17px; font-weight: 700; }
+      .node-copy { fill: #475569; font-size: 13px; }
+      .small-label { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+      .number { fill: #fff; font-size: 14px; font-weight: 750; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="720" rx="28" fill="url(#background)"/>
+  <circle cx="1090" cy="80" r="120" fill="#dbeafe" opacity=".45"/>
+  <circle cx="78" cy="670" r="150" fill="#e0e7ff" opacity=".45"/>
+
+  <text x="64" y="77" class="title">From setup to results</text>
+  <text x="64" y="108" class="subtitle">The online assessment workflow in BrainTest — simple for admins and participants.</text>
+
+  <rect x="64" y="144" width="168" height="28" rx="14" fill="#e0e7ff"/>
+  <text x="148" y="163" text-anchor="middle" class="small-label" fill="#4338ca">1 · PREPARATION</text>
+  <rect x="264" y="144" width="168" height="28" rx="14" fill="#e0f2fe"/>
+  <text x="348" y="163" text-anchor="middle" class="small-label" fill="#0369a1">2 · TAKE THE TEST</text>
+  <rect x="464" y="144" width="168" height="28" rx="14" fill="#d1fae5"/>
+  <text x="548" y="163" text-anchor="middle" class="small-label" fill="#047857">3 · EVALUATION</text>
+
+  <path d="M232 290h28" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M432 290h28" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M632 290h28" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M832 290h28" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <g filter="url(#shadow)">
+    <rect x="64" y="212" width="168" height="158" rx="18" fill="#fff"/>
+    <rect x="64" y="212" width="168" height="8" rx="4" fill="url(#admin)"/>
+    <circle cx="91" cy="250" r="15" fill="url(#admin)"/>
+    <text x="91" y="255" class="number">1</text>
+    <text x="82" y="291" class="node-title">Admin</text>
+    <text x="82" y="318" class="node-copy">
+      <tspan x="82" dy="0">Prepare questions,</tspan>
+      <tspan x="82" dy="19">configure the test,</tspan>
+      <tspan x="82" dy="19">share an access token.</tspan>
+    </text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="264" y="212" width="168" height="158" rx="18" fill="#fff"/>
+    <rect x="264" y="212" width="168" height="8" rx="4" fill="url(#participant)"/>
+    <circle cx="291" cy="250" r="15" fill="url(#participant)"/>
+    <text x="291" y="255" class="number">2</text>
+    <text x="282" y="291" class="node-title">Participant entry</text>
+    <text x="282" y="318" class="node-copy">
+      <tspan x="282" dy="0">Enter the access token</tspan>
+      <tspan x="282" dy="19">and the identity details</tspan>
+      <tspan x="282" dy="19">requested by the admin.</tspan>
+    </text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="464" y="212" width="168" height="158" rx="18" fill="#fff"/>
+    <rect x="464" y="212" width="168" height="8" rx="4" fill="url(#participant)"/>
+    <circle cx="491" cy="250" r="15" fill="url(#participant)"/>
+    <text x="491" y="255" class="number">3</text>
+    <text x="482" y="291" class="node-title">Take the test</text>
+    <text x="482" y="318" class="node-copy">
+      <tspan x="482" dy="0">Answers are saved.</tspan>
+      <tspan x="482" dy="19">The test ends when</tspan>
+      <tspan x="482" dy="19">submitted or time expires.</tspan>
+    </text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="664" y="212" width="168" height="158" rx="18" fill="#fff"/>
+    <rect x="664" y="212" width="168" height="8" rx="4" fill="url(#result)"/>
+    <circle cx="691" cy="250" r="15" fill="url(#result)"/>
+    <text x="691" y="255" class="number">4</text>
+    <text x="682" y="291" class="node-title">Grading</text>
+    <text x="682" y="318" class="node-copy">
+      <tspan x="682" dy="0">Multiple-choice is</tspan>
+      <tspan x="682" dy="19">graded automatically;</tspan>
+      <tspan x="682" dy="19">admins review essays.</tspan>
+    </text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="864" y="212" width="168" height="158" rx="18" fill="#fff"/>
+    <rect x="864" y="212" width="168" height="8" rx="4" fill="url(#result)"/>
+    <circle cx="891" cy="250" r="15" fill="url(#result)"/>
+    <text x="891" y="255" class="number">5</text>
+    <text x="882" y="291" class="node-title">Review results</text>
+    <text x="882" y="318" class="node-copy">
+      <tspan x="882" dy="0">Review results, test</tspan>
+      <tspan x="882" dy="19">status, and integrity</tspan>
+      <tspan x="882" dy="19">records.</tspan>
+    </text>
+  </g>
+
+  <path d="M548 370v65" fill="none" stroke="#38bdf8" stroke-dasharray="5 6" stroke-linecap="round" stroke-width="2"/>
+  <path d="M732 370v65" fill="none" stroke="#34d399" stroke-dasharray="5 6" stroke-linecap="round" stroke-width="2"/>
+  <path d="M548 435h184" fill="none" stroke="#94a3b8" stroke-linecap="round" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="365" y="454" width="550" height="126" rx="20" fill="#fff" stroke="#e2e8f0" filter="url(#shadow)"/>
+  <circle cx="404" cy="492" r="15" fill="#f1f5f9"/>
+  <path d="M404 483v10l7 4" fill="none" stroke="#475569" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+  <text x="432" y="497" class="node-title">While the test is in progress</text>
+  <text x="397" y="527" class="node-copy">
+    <tspan x="397" dy="0">A timer and saved answers help keep the assessment on track.</tspan>
+    <tspan x="397" dy="20">Depending on its settings, integrity monitoring can record activity such as</tspan>
+    <tspan x="397" dy="20">switching tabs or leaving fullscreen mode.</tspan>
+  </text>
+
+  <text x="64" y="650" class="subtitle">BrainTest · Online assessment platform</text>
+  <text x="1136" y="650" text-anchor="end" class="subtitle">The workflow may evolve as the application develops</text>
+</svg>
