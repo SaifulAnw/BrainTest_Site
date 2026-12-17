@@ -1,51 +1,113 @@
-# BrainTest Assessment Platform
+# BrainTest
 
-An online assessment and performance analytics platform for creating, administering, and analyzing tests with integrity monitoring.
+**Create assessments, share access, and track results in one place.**
 
-## Prerequisites
+BrainTest is an online assessment platform under active development. Admins can manage questions and assessment sessions, while participants take assessments using an access token without creating an account. The backend handles answer storage, grading, time limits, and assessment activity records.
 
-- [Docker](https://docs.docker.com/get-docker/) & [Docker Compose](https://docs.docker.com/compose/)
-- [Node.js 20](https://nodejs.org/) (for local frontend development)
-- [Python 3.12](https://www.python.org/) (for local backend development)
+> **Development note:** This project is being built in stages. Some parts of the application, including the dashboard flow for creating assessments and the participant test-taking experience, are still in development. Features available in the backend may not yet have a complete user interface.
 
-## Quick Start
+## How it works
 
-```bash
-# 1. Copy and configure environment variables
-cp .env.example .env
-# Edit .env and set a strong SECRET_KEY
+![BrainTest assessment workflow](docs/workflow.svg)
 
-# 2. Build and start all services
-docker compose up --build
+1. An admin prepares questions and assessment settings.
+2. The admin publishes the assessment and shares an access token with participants.
+3. Participants enter the token and the requested identity details.
+4. Participants take the assessment; their answers are saved to the server.
+5. When submitted or when time runs out, multiple-choice answers are graded automatically. An admin can review essay responses.
+6. The admin reviews results and integrity records in the dashboard.
 
-# 3. Run database migrations
-docker compose exec backend alembic upgrade head
+## Key features
 
-# 4. (Optional) Create the first admin user
-docker compose exec -e ADMIN_EMAIL=admin@example.com \
-  -e ADMIN_PASSWORD=YourSecurePassword123! \
-  -e ADMIN_FULL_NAME="Administrator" \
-  -e DATABASE_URL_SYNC="postgresql+psycopg2://braintest:changeme_in_production@db:5432/braintest" \
-  backend python scripts/create_admin.py
-```
+- **Assessment and question management:** categories, question banks, duration, passing score, attempt limits, and publication status.
+- **Token-based participant access:** participants do not need an account. A name is required; email or participant ID can be required by assessment settings.
+- **Timed assessments:** participant answers are saved, and attempts that pass their deadline can be finalized automatically.
+- **Grading:** multiple-choice questions are graded automatically; admins can review and grade essay responses.
+- **Integrity monitoring:** assessments can configure fullscreen requirements, copy-and-paste restrictions, violation limits, and actions such as warnings or termination.
+- **Admin overview:** the dashboard shows assessment counts by status. Result analytics and other admin experiences are still being developed.
 
-## URLs
+## Technology
 
-| Service         | URL                                     |
-|-----------------|-----------------------------------------|
-| Frontend        | http://localhost:3000                   |
-| Backend API     | http://localhost:8000                   |
-| API Docs        | http://localhost:8000/docs              |
-| Health Check    | http://localhost:8000/api/v1/health     |
-| DB Health       | http://localhost:8000/api/v1/health/db  |
+| Component | Technology |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Backend API | Python 3.12, FastAPI |
+| Database | PostgreSQL, SQLAlchemy |
+| Database migrations | Alembic |
+| Local development | Docker Compose |
 
-## Development
+## Run with Docker
+
+### Requirements
+
+- Docker dan Docker Compose
+- Git
+
+### Setup
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/SaifulAnw/BrainTest_Site.git
+   cd BrainTest_Site
+   ```
+
+2. Create a local configuration file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Open `.env` and replace `POSTGRES_PASSWORD` and `SECRET_KEY` with strong values. This file is for your local environment—do not upload or share it.
+
+3. Build and start the application:
+
+   ```bash
+   docker compose up --build
+   ```
+
+4. In another terminal, set up the database schema:
+
+   ```bash
+   docker compose exec backend alembic upgrade head
+   ```
+
+5. Create the first admin account:
+
+   ```bash
+   docker compose exec \
+     -e ADMIN_EMAIL=admin@example.com \
+     -e ADMIN_PASSWORD="GantiDenganSandiKuat" \
+     -e ADMIN_FULL_NAME="Administrator" \
+     backend python scripts/create_admin.py
+   ```
+
+   Replace the example email and password before using them.
+
+## Open the application
+
+| Service | URL |
+| --- | --- |
+| Web application | [http://localhost:3000](http://localhost:3000) |
+| Backend API | [http://localhost:8000](http://localhost:8000) |
+| API documentation | [http://localhost:8000/docs](http://localhost:8000/docs) |
+| API health check | [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) |
+| Database health check | [http://localhost:8000/api/v1/health/db](http://localhost:8000/api/v1/health/db) |
+
+## Local development
 
 ### Backend
 
+You need Python 3.12 and a PostgreSQL database that is accessible from your computer.
+
 ```bash
 cd backend
-cp .env.example .env   # configure for local DB
+cp .env.example .env
+```
+
+Update the database URL and `SECRET_KEY` in `backend/.env`, then run:
+
+```bash
 pip install -e ".[dev]"
 alembic upgrade head
 uvicorn app.main:app --reload
@@ -53,49 +115,63 @@ uvicorn app.main:app --reload
 
 ### Frontend
 
+You need Node.js 20. Update `VITE_API_URL` in `frontend/.env` if your API URL differs from the example.
+
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-## Running Tests
+## Run tests
 
-### Backend tests
+Backend:
 
 ```bash
-docker compose exec backend pytest tests/ -v
-# or locally:
-cd backend && pytest tests/ -v
+cd backend
+pytest tests/ -v
 ```
 
-### Frontend tests
+Frontend:
 
 ```bash
-cd frontend && npm run test -- --run
+cd frontend
+npm run test -- --run
 ```
 
-## Migrations
+## Database migrations
+
+After changing database models, generate and apply a migration:
 
 ```bash
-# Apply all migrations
+docker compose exec backend alembic revision --autogenerate -m "describe the change"
 docker compose exec backend alembic upgrade head
-
-# Create a new migration (after modifying models)
-docker compose exec backend alembic revision --autogenerate -m "describe your change"
 ```
 
-## Project Structure
+## Project structure
 
-```
+```text
 BrainTest/
-├── backend/          FastAPI application (Python 3.12)
-│   ├── app/          Application code
-│   ├── alembic/      Database migrations
-│   ├── tests/        Test suite
-│   └── scripts/      Utility scripts
-├── frontend/         React + TypeScript + Vite application
-│   └── src/          Application source
-├── docker-compose.yml        Production-like compose
-└── docker-compose.test.yml   Test compose
+├── backend/
+│   ├── app/          API, models, and application logic
+│   ├── alembic/      Database migration history
+│   ├── scripts/      Utility scripts
+│   └── tests/        Backend tests
+├── frontend/
+│   └── src/          React application
+├── docs/
+│   └── workflow.svg  Assessment workflow diagram
+├── docker-compose.yml
+└── docker-compose.test.yml
 ```
+
+## Security
+
+- Do not commit `.env` files, passwords, secret keys, or participant tokens.
+- Use strong, unique secrets and passwords for each environment.
+- Restrict CORS and database access appropriately when deploying.
+- Avoid using real participant data in demo or test environments.
+
+## License
+
+This repository does not currently include a license. Until one is added, usage and distribution remain subject to the repository owner's rights.
