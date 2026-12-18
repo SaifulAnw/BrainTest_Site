@@ -19,7 +19,7 @@ BrainTest is an online assessment platform under active development. Admins can 
 
 ## Demo
 
-Watch the [BrainTest demo video](docs/Demo%20Web.mp4) to see the application workflow.
+Watch the [BrainTest demo video](docs/Demo_Web.mp4) to see the application workflow.
 
 ## Key features
 
